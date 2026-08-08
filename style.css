@@ -370,7 +370,8 @@ body{background:radial-gradient(1200px 820px at 50% -18%, #1b2648 0%, #0b1022 55
 
 /* Banner-Pop bei neuer Meldung */
 #centerMsg.pop{animation:msgpop .4s cubic-bezier(.2,1.5,.4,1)}
-@keyframes msgpop{0%{transform:scale(.7);opacity:.25}60%{transform:scale(1.08)}100%{transform:scale(1);opacity:1}}
+/* Zentrierung (translate -50%,-50%) MUSS in jeder Stufe mitlaufen, sonst springt der Text beim Pop. */
+@keyframes msgpop{0%{transform:translate(-50%,-50%) scale(.7);opacity:.25}60%{transform:translate(-50%,-50%) scale(1.08)}100%{transform:translate(-50%,-50%) scale(1);opacity:1}}
 
 /* Vorrats-Anzeige im Einkommen-Dialog (immer sichtbar fuer die Zielgruppe) */
 .incstat{display:flex;gap:14px;justify-content:center;align-items:center;margin:4px 0 18px;flex-wrap:wrap}
