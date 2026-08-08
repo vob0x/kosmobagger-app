@@ -15,7 +15,7 @@
   /* Slot (Spielflaeche, GROESSTE): an die Fensterhoehe gekoppelt. Der Abzug (225) und der Teiler (3.5)
      sind AN ECHTEN MESSWERTEN kalibriert (2 Slots + Gegnerhand + Handkarten + Leisten/Labels ~192px Fixkosten),
      damit die eigene Karte NIE in die Ressourcen-/Handleiste laeuft (Weltzeile bleibt lesbar) -> ~25px Reserve. */
-  --sloth: min(340px, calc((100dvh - 225px) / 3.5));
+  --sloth: min(390px, calc((100dvh - 225px) / 3.2));
   --slotw: calc(var(--sloth) * 0.716);
   /* Handkarten (zweitgroesste): 82% der Slot-Hoehe, ABER nie so breit, dass 4 nebeneinander ueberlaufen. */
   --cardh: min(calc(var(--sloth) * 0.82), calc((100vw - 40px) / 4 / 0.716));
@@ -113,7 +113,16 @@ html,body{overflow-x:hidden;max-width:100%}
   backdrop-filter:blur(2px)}
 .slot.empty{border-style:dashed;border-color:rgba(120,160,240,.35)}
 .slot.empty::after{content:"";}
-#centerMsg{min-height:26px;font-size:19px;font-weight:800;text-align:center;letter-spacing:.3px;text-shadow:0 3px 12px rgba(0,0,0,.9),0 0 22px rgba(60,110,220,.4)}
+/* Dramatische Meldungen (3-2-1, Kampf, Ergebnis): zentriertes OVERLAY -> reserviert keinen vertikalen
+   Platz mehr zwischen den Karten, dadurch koennen die Slots groesser werden. */
+#centerMsg{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:8;pointer-events:none;
+  min-height:0;font-size:19px;font-weight:800;text-align:center;letter-spacing:.3px;max-width:56vw;
+  text-shadow:0 3px 12px rgba(0,0,0,.95),0 0 22px rgba(60,110,220,.4)}
+/* Ruhige Info (Runde/Zug) in den freien Raum LINKS neben den Karten. */
+#sideInfo{position:absolute;left:8px;top:50%;transform:translateY(-50%);z-index:6;max-width:24vw;
+  color:#e3ecff;font-weight:800;font-size:clamp(12px,2.3vw,20px);line-height:1.28;
+  text-shadow:0 2px 8px rgba(0,0,0,.9);pointer-events:none;text-align:left;white-space:pre-line}
+#sideInfo:empty{display:none}
 #centerMsg .vs{color:var(--dim);font-weight:600;margin:0 8px}
 
 /* ---------- Karten ---------- */
@@ -309,11 +318,7 @@ body{background:radial-gradient(1200px 820px at 50% -18%, #1b2648 0%, #0b1022 55
 .menu-box h1{margin-top:0}
 
 /* ===== v4: mehr Arena-Animation ===== */
-/* Licht-Sweep beim Aufdecken */
-.slot .card.reveal::after{content:"";position:absolute;inset:0;border-radius:11px;overflow:hidden;
-  background:linear-gradient(115deg,transparent 32%,rgba(255,255,255,.6) 50%,transparent 68%);
-  transform:translateX(-130%);animation:shine .6s ease .12s}
-@keyframes shine{to{transform:translateX(130%)}}
+/* (Weisser Licht-Sweep beim Aufdecken entfernt — auf Wunsch: störender Querstrich auf der Spielfläche.) */
 /* Sieger-Aufschlag */
 .slot .card.win{animation:slam .42s cubic-bezier(.2,1.7,.4,1)}
 @keyframes slam{0%{transform:scale(1.32)}55%{transform:scale(.93)}100%{transform:scale(1)}}
@@ -689,6 +694,13 @@ body.playing #introwrap{opacity:0}
 .glcell b{font-size:11px;line-height:1.1;text-align:center}
 .gllock{font-size:10px;color:var(--dim);line-height:1.15;text-align:center}
 @media (max-width:520px){.glgrid{grid-template-columns:repeat(3,1fr)}}
+/* Karte gross betrachten (Klick in der Sammlung) — scrollbar, falls die Bio lang ist */
+.zoomscreen{display:flex;flex-direction:column;align-items:center;gap:6px;max-height:86vh;overflow-y:auto}
+.zoomcard{flex:0 0 auto;height:min(44vh,360px);aspect-ratio:822/1122;border-radius:16px;position:relative;background-size:cover;background-position:center;box-shadow:0 16px 44px rgba(0,0,0,.6)}
+.zoomcard.glossy{box-shadow:0 16px 44px rgba(0,0,0,.6),0 0 26px rgba(150,120,255,.5)}
+.zoomname{font-size:23px;margin:8px 0 0;color:#eaf0ff}
+.zoombio{max-width:480px;font-size:14.5px;line-height:1.55;color:#d2dbf0;margin:0 12px;text-align:center}
+.zoomlock{font-size:13px;color:var(--dim)}
 
 /* ==== Tutorial ==== */
 .big.ghostbtn{margin-top:10px;background:rgba(255,255,255,.08);color:#eaf0ff;
