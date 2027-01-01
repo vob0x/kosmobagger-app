@@ -673,43 +673,25 @@ let introVid = null;
   } catch (e) { /* headless o.ae.: egal */ }
 })();
 
-// Erster Start pro Sitzung: Intro EINMAL als Vollbild-Splash zeigen (Menue erst danach,
-// nichts liegt darueber). Danach uebernimmt der Menue-Hintergrund-Loop.
+// iOS erlaubt Ton nur in einem Video-Element, das schon einmal in einem Tipp gestartet wurde.
+// Darum laufen alle Vollbild-Filme im selben Element; der erste Tipp irgendwo schaltet es frei.
+const filmEl = typeof document !== "undefined" && typeof document.createElement === "function" ? document.createElement("video") : null;
+let filmFree = false;
+if (filmEl && filmEl.setAttribute && document.addEventListener) {
+  filmEl.playsInline = true; filmEl.preload = "auto"; filmEl.setAttribute("playsinline", ""); filmEl.setAttribute("webkit-playsinline", "");
+  document.addEventListener("click", () => {
+    if (filmFree || filmEl.parentNode) return;                     // laeuft gerade ein Film, startet ihn sein eigener Tipp
+    filmFree = true; filmEl.src = "assets/voice/still.mp3";
+    const p = filmEl.play(); if (p && p.catch) p.catch(() => { filmFree = false; });
+  }, true);
+}
+
+// Erster Start pro Sitzung: Intro einmal als Vollbild zeigen, danach uebernimmt der Menue-Hintergrund.
 (() => {
   try {
     if (typeof requestAnimationFrame !== "function") return;                 // headless: kein Splash
     if (typeof sessionStorage !== "undefined" && sessionStorage.getItem("kosmoIntroSeen")) { playIntro(); return; }
-    const sp = document.createElement("div"); sp.id = "introsplash";
-    const v = document.createElement("video");
-    v.src = "assets/intro.mp4"; v.autoplay = true; v.muted = Snd.muted; v.playsInline = true; v.preload = "auto";
-    if (v.setAttribute) v.setAttribute("playsinline", "");
-    const skip = document.createElement("button"); skip.id = "introskip"; skip.textContent = "Überspringen ▸";
-    const snd = document.createElement("div"); snd.id = "introsound"; snd.innerHTML = sym("ton") + " Antippen für Ton"; if (Snd.muted) snd.classList.add("gone");
-    sp.appendChild(v); sp.appendChild(skip); sp.appendChild(snd);
-    (document.body || document.documentElement).appendChild(sp);
-    let done = false;
-    const end = (grund) => {
-      window.__splashLog = (window.__splashLog || []).concat(grund || "?");
-      if (done) return; done = true;
-      try { sessionStorage.setItem("kosmoIntroSeen", "1"); } catch (e) {}
-      sp.classList.add("gone"); setTimeout(() => sp.remove && sp.remove(), 520);
-      playIntro();                                                           // Menue-Loop sicher starten
-    };
-    v.addEventListener("ended", () => end("ended"));
-    v.addEventListener("error", () => end("error:" + (v.error && v.error.code)));
-    v.addEventListener("loadedmetadata", () => {                             // praezise am Videoende beenden
-      if (v.duration && isFinite(v.duration)) setTimeout(() => end("dur"), v.duration * 1000 + 250);
-    });
-    skip.addEventListener("click", e => { e.stopPropagation(); end("skip"); });
-    // Tippen aufs Video: Ton dazuschalten (Browser erlaubt das nur per Geste). Nicht abbrechen.
-    sp.addEventListener("click", () => {
-      if (v.muted && !Snd.muted) { v.muted = false; const q = v.play && v.play(); if (q && q.catch) q.catch(() => {}); snd.classList.add("gone"); }
-    });
-    // Erst MIT Ton versuchen; blockt der Browser (kein Nutzer-Gest beim ersten Start), stumm + Pille.
-    const p = v.play();
-    if (p && p.then) p.then(() => { snd.classList.add("gone"); })
-      .catch(() => { v.muted = true; const q = v.play && v.play(); if (q && q.catch) q.catch(() => {}); });
-    setTimeout(() => end("timeout"), 15000);                                 // ultimatives Sicherheitsnetz
+    playFullscreenVideo("assets/intro.mp4", () => { try { sessionStorage.setItem("kosmoIntroSeen", "1"); } catch (e) {} playIntro(); });
   } catch (e) {}
 })();
 
@@ -1458,41 +1440,35 @@ function markSlot(sel, cls) { const c = $(sel).querySelector(".card"); if (c) c.
 
 // Vollbild-Videosequenz (Intro/Sieg/Niederlage). Stumm-Autoplay + Tippen fuer Ton + Weiter.
 // Fehlt die Datei, geht es sofort weiter (onDone) -> App laeuft auch ohne Videos.
+// Film im Vollbild, immer mit Ton (ausser die App ist stumm geschaltet). Verlangt der Browser dafuer
+// zuerst einen Tipp, steht der Film still und ein grosser Startknopf wartet, statt stumm loszulaufen.
 function playFullscreenVideo(src, onDone, poster) {
   let called = false; const go = () => { if (called) return; called = true; try { onDone(); } catch (e) {} };
-  if (!fxOn()) return go();
+  if (!fxOn() || !filmEl) return go();
   const sp = document.createElement("div"); sp.className = "fsvideo";
-  const v = document.createElement("video");
-  // Sieg/Niederlage laufen NACH Nutzer-Interaktion -> Ton-Autoplay ist erlaubt. Erst MIT Ton
-  // versuchen; falls der Browser blockt, stumm weiterlaufen und "Antippen fuer Ton" zeigen.
-  v.src = src; v.autoplay = true; v.muted = Snd.muted; v.playsInline = true; v.preload = "auto";
-  if (poster) v.poster = poster;                 // Startbild statt Schwarzbild vor dem Abspielen
-  if (v.setAttribute) { v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); }
+  const v = filmEl, off = [], on = (ev, f) => { v.addEventListener(ev, f); off.push([ev, f]); };
   const skip = document.createElement("button"); skip.className = "fsskip"; skip.textContent = "Überspringen ▸";
-  const snd = document.createElement("div"); snd.className = "fssound" + (Snd.muted ? " gone" : ""); snd.innerHTML = sym("ton") + " Antippen für Ton";
-  sp.appendChild(v); sp.appendChild(skip); sp.appendChild(snd);
-  document.body.appendChild(sp);
-  let done = false, watchdog = 0, startGuard = 0, lastProgress = Date.now();
-  const cleanup = () => { if (watchdog) { clearInterval(watchdog); watchdog = 0; } if (startGuard) { clearTimeout(startGuard); startGuard = 0; } };
-  const end = () => { if (done) return; done = true; cleanup(); sp.classList.add("gone"); setTimeout(() => sp.remove && sp.remove(), 450); go(); };
-  v.addEventListener("ended", end);
-  v.addEventListener("error", end);
-  // WICHTIG: KEINE feste Wanduhr-Abschaltung. Frueher beendete ein Timer auf Videolaenge (bzw. 15s)
-  // das Video hart -> auf Mobile schnitt jedes Puffern den Film mittendrin ab. Jetzt endet er nur
-  // bei "ended"/"error", plus zwei robuste Waechter:
-  //  - startGuard: laedt in 20s KEINE Metadaten (Datei fehlt/kaputt) -> weiter.
-  //  - Stall-Waechter: nur beenden, wenn die Wiedergabe wirklich haengt (kein Fortschritt >25s).
-  //    Normales Puffern verschiebt lastProgress und unterbricht daher NICHT.
-  startGuard = setTimeout(() => { if (v.readyState < 1) end(); }, 20000);
+  const start = document.createElement("button"); start.className = "fsstart gone"; start.setAttribute("aria-label", "Film starten");
+  start.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>';
+  let done = false, waiting = false, watchdog = 0, lastProgress = Date.now();
   const bump = () => { lastProgress = Date.now(); };
-  v.addEventListener("timeupdate", bump);
-  v.addEventListener("playing", () => { bump(); if (startGuard) { clearTimeout(startGuard); startGuard = 0; } });
-  watchdog = setInterval(() => { if (v.ended) return end(); if (Date.now() - lastProgress > 25000) end(); }, 3000);
+  const end = () => {
+    if (done) return; done = true; clearInterval(watchdog); off.forEach(([ev, f]) => v.removeEventListener(ev, f));
+    v.pause(); sp.classList.add("gone"); setTimeout(() => sp.remove(), 450); go();
+  };
+  const play = () => {
+    v.muted = Snd.muted; const p = v.play();
+    if (p && p.then) p.then(() => { waiting = false; bump(); filmFree = filmFree || !v.muted; start.classList.add("gone"); })
+      .catch(e => { if (!done && e && e.name === "NotAllowedError") { waiting = true; start.classList.remove("gone"); } });
+  };
+  on("ended", end); on("error", end); on("timeupdate", bump); on("playing", bump);
+  v.poster = poster || ""; v.src = src;
+  sp.appendChild(v); sp.appendChild(start); sp.appendChild(skip); document.body.appendChild(sp);
+  // Keine Abschaltung nach fester Zeit: Puffern darf dauern. Nur wenn 25 s lang nichts weitergeht, endet der Film.
+  watchdog = setInterval(() => { if (v.ended || (!waiting && Date.now() - lastProgress > 25000)) end(); }, 3000);
   skip.addEventListener("click", e => { e.stopPropagation(); end(); });
-  sp.addEventListener("click", () => { if (v.muted && !Snd.muted) { v.muted = false; const q = v.play && v.play(); if (q && q.catch) q.catch(() => {}); snd.classList.add("gone"); } });
-  const p = v.play();
-  if (p && p.then) p.then(() => { snd.classList.add("gone"); })   // Ton laeuft -> Pille weg
-    .catch(() => { v.muted = true; const q = v.play && v.play(); if (q && q.catch) q.catch(() => {}); }); // blockiert -> stumm, Pille bleibt
+  sp.addEventListener("click", () => { if (waiting) play(); });
+  play();
 }
 
 function winScreen() {
@@ -1521,7 +1497,7 @@ function winScreen() {
   const show = () => {
     const unlockMsg = unlocked ? `<div class="unlockbanner">${sym("geschenk")} Neu: ${MOD_LABEL[unlocked]}!</div>` : "";
     const achMsg = freshAch.length ? `<div class="achunlocks"><div class="achunlead">Neuer Erfolg!</div>`
-      + freshAch.map(a => `<div class="achpop"><span class="achpe">${achImg(a.id, true)}</span><span class="acht"><b>${a.name}</b>${a.desc}</span></div>`).join("")
+      + freshAch.map(a => `<div class="achpop"><span class="achpe">${achImg(a.id, true)}</span><span class="acht"><b>${a.name}</b><span>${a.desc}</span></span></div>`).join("")
       + `</div>` : "";
     let giftMsg = "";
     if (gift && !gift.done) {
@@ -1542,16 +1518,15 @@ function winScreen() {
     const talk = [humanWon ? `${w.name} ${w.name === "Du" ? "gewinnst" : "gewinnt"}!` : `Gut gespielt! ${line}`,
       unlocked ? "Neu freigeschaltet: Weltkräfte!" : "", gift && gift.card ? "Geschenk! Du bekommst eine Glanzkarte!" : ""].filter(Boolean).join("|");
     const own = humanWon ? w.crystals : me.crystals;
-    showOverlay(`<div class="winbanner">${title}</div>
+    const extra = giftMsg + unlockMsg + achMsg;
+    showOverlay(`<div class="result${extra ? " hasextra" : ""}"><div class="resmain"><div class="winbanner">${title}</div>
       ${own ? `<div class="wingems" aria-hidden="true">${'<img src="assets/kristall.png" alt="">'.repeat(own)}</div>` : ""}
-      <p>${line}</p>${sayBtn(talk)}
-      ${giftMsg}
-      ${unlockMsg}
-      ${achMsg}
-      <div class="incpick" style="margin-top:16px">
+      <p>${line}</p>${sayBtn(talk)}</div>
+      ${extra ? `<div class="resextra">${extra}</div>` : ""}
+      <div class="incpick resbtns">
         <button class="pbtn pagain pbig-btn" id="againBtn" title="Nochmal spielen" aria-label="Nochmal spielen"><span class="picon">${ICON.again}</span></button>
         <button class="pbtn phome pghost pbig-btn" id="menu2" title="Zurück zum Menü" aria-label="Zurück zum Menü"><span class="picon">${ICON.home}</span></button>
-      </div>`);
+      </div></div>`);
     setTimeout(() => { if (!ov.classList.contains("hidden")) Voice.say(talk); }, humanWon ? 1600 : 300);
     $("#againBtn").onclick = () => { Voice.stop(); Snd.click(); startGame(); };
     $("#menu2").onclick = () => { Snd.click(); hideOverlay(); backToMenu(); };
@@ -1717,7 +1692,7 @@ const TUT = {
 };
 // ================= ELTERNBEREICH =================
 // Nur fuer Erwachsene: Datenschutz, Spielstand sichern, Vorlesen, Regeln. Keine Links nach aussen.
-const APP_VERSION = "79";
+const APP_VERSION = "80";
 const Backup = {
   KEYS: ["kb_ach", "kb_wins_m1", "kb_wins_m2", "kb_auto", "kb_tut_seen", "kb_world_seen"],
   make() {

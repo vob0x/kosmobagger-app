@@ -89,6 +89,27 @@ const T = {
     ok(await p.$eval(".fsvideo video", v => v.muted), "Film ist stumm"); await p.reload(); await p.waitForTimeout(300);
     ok(await p.$eval("#muteBtn", e => e.classList.contains("muted")), "nach Neustart noch stumm");
   },
+  async "Filme laufen mit Ton"() {
+    const p = await open({ seen: false }); await p.waitForSelector(".fsvideo video"); await p.waitForTimeout(700);
+    const st = () => p.$eval(".fsvideo video", v => ({ laut: !v.muted, laeuft: !v.paused, t: v.currentTime }));
+    const a = await st(), knopf = await p.isVisible(".fsstart"); await p.shot("filmstart");
+    ok(a.laut && a.laeuft !== knopf, `Startfilm: ${knopf ? "wartet mit Startknopf, statt stumm zu laufen" : "laeuft mit Ton"}`);
+    if (knopf) { await p.click(".fsstart"); await p.waitForTimeout(700); const b = await st(); ok(b.laut && b.laeuft && b.t > 0 && !(await p.isVisible(".fsstart")), "nach dem Tipp laeuft er mit Ton"); }
+    await p.click(".fsskip"); await p.waitForTimeout(600); await p.click("#tofferNo"); await p.waitForTimeout(200);
+    await p.click("#videoBtn"); await p.waitForTimeout(700); const c = await st(); ok(c.laut && c.laeuft && !(await p.isVisible(".fsstart")), "weitere Filme starten sofort mit Ton");
+  },
+  async "Ergebnis im Querformat ohne Scrollen"() {
+    await Promise.all([[844, 390], [667, 375], [740, 320]].map(async ([w, h]) => {
+      const p = await open({ fast: true, w, h, store: { kb_cfg: '{"target":3}' } }); await p.click("#startBtn"); await playOut(p, true); await p.waitForTimeout(200);
+      const mass = () => p.evaluate(() => { const o = document.querySelector("#overlay"), b = [...document.querySelectorAll("#overlay-inner, #againBtn, #menu2, .resextra > *")].map(e => e.getBoundingClientRect()); return o.scrollHeight <= o.clientHeight && b.every(r => r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth); });
+      const normal = await mass();
+      // schlimmster Fall: Geschenkkarte, neues Modul und fuenf Erfolge auf einmal
+      await p.evaluate(() => { const ach = '<div class="achpop"><span class="achpe"><img class="achmedal" src="assets/symbole/m-first.webp"></span><span class="acht"><b>Makellos gegen Boss</b><span>x</span></span></div>';
+        const r = document.querySelector(".result"); r.classList.add("hasextra"); r.querySelector(".resextra")?.remove();
+        r.insertAdjacentHTML("beforeend", '<div class="resextra"><div class="giftbox open"><div class="glcard glossy" style="background-image:url(cards/KOS-3_Mond-Rover.webp)"></div><b>Neue Glanzkarte:<br>Planeten-Bohrer</b></div><div class="unlockbanner">Neu: Weltkräfte!</div><div class="achunlocks"><div class="achunlead">Neuer Erfolg!</div>' + ach.repeat(5) + "</div></div>"); });
+      await p.waitForTimeout(700); const voll = await mass(); await p.shot("quer" + w); ok(normal && voll, `${w}x${h}: normal ${normal}, mit allen Belohnungen ${voll}`);
+    }));
+  },
   async "Update unterbricht keine Partie"() {
     const p = await open({ sw: true }); await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20000 }); await p.reload(); await p.waitForTimeout(500);
     await p.evaluate(async () => { const c = await caches.open("zeiterfassung-v3"); await c.put("/fremd", new Response("x")); });
@@ -98,11 +119,11 @@ const T = {
     await p.click("#menuBtn"); await Promise.all([p.waitForNavigation(), p.click("#mbLeave")]); ok(await p.evaluate(() => !window.__same), "neue Version im Menue geladen");
     ok(await p.evaluate(() => caches.has("zeiterfassung-v3")), "Speicher anderer Apps bleibt unberuehrt");
     await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(600); await p.click("#startBtn"); ok(await p.isVisible("#inFuel"), "ohne Internet spielbar");
-    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v79"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
+    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v80"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
   },
   async "Uebungsrunde: das Kind spielt selbst"() {
     for (const k of ["tinBat", "tinFuel"]) {
-      const p = await open({ fast: true, seen: false }); await p.click("#introskip", { timeout: 800 }).catch(() => {}); await p.waitForSelector("#tofferYes", { state: "visible" }); if (k === "tinBat") await p.shot("angebot"); await p.click("#tofferYes");
+      const p = await open({ fast: true, seen: false }); await p.click(".fsskip", { timeout: 800 }).catch(() => {}); await p.waitForSelector("#tofferYes", { state: "visible" }); if (k === "tinBat") await p.shot("angebot"); await p.click("#tofferYes");
       await p.click(".coachtap"); await p.click("#" + k); await p.waitForSelector(".coach.guide"); await p.waitForTimeout(400); if (k === "tinBat") await p.shot("ueben1");
       await p.mouse.click(195, 330); await p.waitForTimeout(150); ok(await p.$("#actionbar .pbtn") === null, "Tipp daneben loest keinen Zug aus");
       const b = await (await p.$(".mehand .card")).boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(200); if (k === "tinBat") await p.shot("ueben2");
