@@ -146,9 +146,9 @@ export class Game {
       acts.push({ type: "tow", uid: c.uid, mode: "plus", plusType: "fuel" });
       if (this.opts.modules >= 2) acts.push({ type: "tow", uid: c.uid, mode: "plus", plusType: "bat" });
     }
-    // Reparieren (2 Batterien -> Maschine aus Garage auf die Hand). Nur wenn die Hand noch Platz hat:
-    // die Hand fasst maximal 3 Karten, sonst haette man kurzzeitig 4.
-    if (this.opts.modules >= 2 && p.bat >= 2 && p.hand.length < 3 && p.garage.some(c => c.kraft))
+    // Reparieren (2 Batterien -> Maschine aus der Garage auf die Hand). Gilt fuer Mensch UND Computer gleich,
+    // auch bei voller Hand: Man hat dann kurz 4 Karten und zieht erst wieder nach, wenn es weniger als 3 sind.
+    if (this.opts.modules >= 2 && p.bat >= 2 && p.garage.some(c => c.kraft))
       acts.push({ type: "repair" });
     acts.push({ type: "pass", label: "Sparen (nichts bauen)" });
     return acts;
@@ -399,13 +399,15 @@ export class Game {
       }
     }
 
-    // --- Nichts Sinnvolles baubar: Reparieren > Booster > Abschlepper-Plus > Pass ---
-    if (acts.some(a => a.type === "repair")) {
-      const best = p.garage.filter(c => c.kraft).sort((x, y) => y.kraft - x.kraft)[0];
-      return best ? { type: "repair", uid: best.uid } : { type: "repair" };
-    }
+    // --- Nichts Sinnvolles baubar: Booster > Abschlepper-Plus > Reparieren > Pass ---
     if (boostAct) return boostAct;
     if (plusAct) return plusAct;
+    // Reparieren nur gezielt (grosse Maschine holen, wenn keine auf der Hand ist). Wahlloses Reparieren
+    // verschleudert Batterien: simuliert nur 30 % Siege gegen dieselbe KI ohne Reparieren, gezielt rund 51 %.
+    if (!bigInHand.length && acts.some(a => a.type === "repair")) {
+      const best = biggest(p.garage.filter(c => c.kraft >= 5));
+      if (best) return { type: "repair", uid: best.uid };
+    }
     return { type: "pass" };
   }
 }

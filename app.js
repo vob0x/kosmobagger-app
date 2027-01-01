@@ -5,9 +5,22 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
+// ---------- Kleiner Speicher-Helfer (nur auf diesem Geraet) ----------
+const Store = {
+  get(k, d = null) { try { const v = localStorage.getItem(k); return v === null || v === undefined ? d : v; } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+};
+
+// ---------- Spielfluss-Waechter ----------
+// Jede Pause im Spielablauf laeuft ueber wait(): Solange der "Spiel verlassen?"-Dialog offen ist, steht
+// das Spiel still. Wurde die Partie verlassen, liefert wait() false -> der alte Ablauf endet sofort
+// (sonst tauchte das Einkommens-Fenster Sekunden spaeter ueber dem Menue auf).
+let leaveGate = null;
+async function wait(ms, g) { await sleep(ms); while (leaveGate) await leaveGate; return !!g && game === g; }
+
 // ---------- Sound v2 (Web Audio: Hall, geschichtete Impacts, FM-Glocken) ----------
 const Snd = (() => {
-  let ctx = null, master = null, verbGain = null, noiseBuf = null, muted = false, buffers = {};
+  let ctx = null, master = null, verbGain = null, noiseBuf = null, muted = Store.get("kb_muted") === "1", buffers = {};
   const NAMES = ["click", "tick", "place", "reveal", "clash", "score", "win", "lose"];
   function init() {
     if (ctx) return;
@@ -69,7 +82,7 @@ const Snd = (() => {
   const ok = () => ctx && !muted;
   return {
     resume() { init(); try { ctx.resume(); } catch (e) {} },
-    toggle() { muted = !muted; if (master) master.gain.setTargetAtTime(muted ? 0 : 0.9, ctx.currentTime, 0.02); return muted; },
+    toggle() { muted = !muted; Store.set("kb_muted", muted ? "1" : "0"); if (master) master.gain.setTargetAtTime(muted ? 0 : 0.9, ctx.currentTime, 0.02); return muted; },
     get muted() { return muted; },
     click() { if (!ok()) return; if (play("click", 0.6)) return; voice("triangle", 540, 0.09, 0.10, { to: 400, wet: 0.25 }); },
     hover() { if (!ok()) return; voice("sine", 760, 0.05, 0.04, { to: 940, wet: 0.2 }); },
@@ -82,6 +95,42 @@ const Snd = (() => {
     lose() { if (!ok()) return; if (play("lose", 0.9)) return;[392, 311, 262, 196].forEach((f, i) => voice("sawtooth", f, 0.4, 0.13, { to: f * 0.6, wet: 0.5 })); },
   };
 })();
+
+// ---------- Vorlesen (Stimme des Geraets) ----------
+// Nur Stimmen, die AUF dem Geraet laufen (localService): So geht kein Text an fremde Server.
+// Gibt es keine deutsche Geraetestimme, verschwinden die Lautsprecher-Knoepfe.
+const Voice = (() => {
+  const syn = typeof speechSynthesis !== "undefined" ? speechSynthesis : null;
+  let voice = null, on = Store.get("kb_voice", "1") === "1";
+  function pick() {
+    try {
+      const de = syn.getVoices().filter(v => /^de([-_]|$)/i.test(v.lang) && v.localService);
+      voice = de.find(v => /CH/i.test(v.lang)) || de.find(v => v.default) || de[0] || null;
+      if (document.body && document.body.classList) document.body.classList.toggle("novoice", !voice);
+    } catch (e) { voice = null; }
+  }
+  if (syn) { pick(); if (syn.addEventListener) syn.addEventListener("voiceschanged", pick); }
+  else if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.add("novoice");
+  const clean = t => String(t).replace(/<[^>]*>/g, " ").replace(/[^\p{L}\p{N}\s.,:;!?«»„“"'+\-–]/gu, " ").replace(/\+(\d)/g, "plus $1").replace(/\s+/g, " ").trim();
+  return {
+    stop() { try { if (syn) syn.cancel(); } catch (e) {} },
+    // tapped: das Kind hat den Lautsprecher angetippt -> auch wenn automatisches Vorlesen aus ist
+    say(text, tapped = false) {
+      if (!syn || !voice || Snd.muted || (!on && !tapped)) return;
+      try { syn.cancel(); const u = new SpeechSynthesisUtterance(clean(text)); u.voice = voice; u.lang = voice.lang; u.rate = 0.92; syn.speak(u); } catch (e) {}
+    },
+    get on() { return on; },
+    set on(v) { on = !!v; Store.set("kb_voice", on ? "1" : "0"); if (!on) this.stop(); },
+    get available() { return !!voice; },
+  };
+})();
+const esc = t => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+// Lautsprecher-Knopf: liest den Text (nochmal) vor.
+const sayBtn = text => `<button type="button" class="saybtn" data-say="${esc(text)}" aria-label="Vorlesen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`;
+if (document.addEventListener) document.addEventListener("click", e => {
+  const b = e.target && e.target.closest && e.target.closest(".saybtn"); if (!b || !b.dataset || !b.dataset.say) return;
+  e.stopPropagation(); e.preventDefault(); Voice.say(b.dataset.say, true);
+}, true);
 
 function confetti() {
   const cv = document.createElement("canvas"); cv.className = "confetti";
@@ -251,7 +300,14 @@ function worldFx(card, p, strong = false) {
   }
 }
 
-const cfg = { mode: "ai", modules: 1, target: 5, ai: 0.85 };
+const cfg = { mode: "ai", modules: 1, target: 5, ai: "auto" };
+try {   // letzte Einstellungen wiederherstellen (nur bekannte Werte)
+  const c = JSON.parse(Store.get("kb_cfg", "{}")) || {};
+  if (["ai", "hot"].includes(c.mode)) cfg.mode = c.mode;
+  if ([3, 5].includes(c.target)) cfg.target = c.target;
+  if (["auto", 0.6, 0.85, 0.97].includes(c.ai)) cfg.ai = c.ai;
+} catch (e) {}
+const saveCfg = () => Store.set("kb_cfg", JSON.stringify({ mode: cfg.mode, target: cfg.target, ai: cfg.ai }));
 let game = null;
 let persp = 0;          // aus wessen Sicht der Tisch gerade gezeigt wird
 let glossyIds = new Set();   // freigeschaltete Glanzkarten (Karten-IDs), aus den Erfolgen berechnet
@@ -277,7 +333,27 @@ const Prog = (() => {
     },
   };
 })();
-const MOD_LABEL = { 1: "Modul 1 (Treibstoff)", 2: "Modul 2 (+ Batterien)", 3: "Modul 3 (+ Weltkräfte)" };
+const MOD_LABEL = { 1: "Nur Treibstoff", 2: "Mit Batterien", 3: "Mit Weltkräften" };   // im Regelheft: Modul 1, 2, 3
+
+// ---------- Mitwachsende Staerke ("Auto") ----------
+// Beginnt leicht. Zwei Siege in Folge -> eine Stufe staerker, zwei Niederlagen in Folge -> eine Stufe leichter.
+const Auto = (() => {
+  const LV = [0.6, 0.85, 0.97];
+  const load = () => {
+    try { const a = JSON.parse(Store.get("kb_auto", "null")); if (a) return { l: Math.min(2, Math.max(0, a.l | 0)), s: a.s | 0 }; } catch (e) {}
+    return { l: Ach.state().wins >= 3 ? 1 : 0, s: 0 };     // wer schon gewonnen hat, startet auf Mittel
+  };
+  return {
+    level: () => LV[load().l],
+    record(won) {
+      const a = load();
+      a.s = won ? Math.max(0, a.s) + 1 : Math.min(0, a.s) - 1;
+      if (a.s >= 2) { a.l = Math.min(2, a.l + 1); a.s = 0; } else if (a.s <= -2) { a.l = Math.max(0, a.l - 1); a.s = 0; }
+      Store.set("kb_auto", JSON.stringify(a));
+    },
+  };
+})();
+const aiLevelNow = () => cfg.ai === "auto" ? Auto.level() : cfg.ai;
 
 // ---------- Erfolge / Sticker (im Geraet gespeichert) ----------
 // Kindgerechte Belohnungen. Nur Spiele gegen den Computer zaehlen. Speicherung: localStorage (mit Fallback).
@@ -286,16 +362,16 @@ const ACHS = [
   { id: "streak3",  emoji: "🔥", name: "Drei in Folge",    desc: "Gewinne 3 Spiele hintereinander." },
   { id: "streak5",  emoji: "⚡", name: "Fünf in Folge",    desc: "Gewinne 5 Spiele hintereinander." },
   { id: "comeback", emoji: "💪", name: "Comeback",         desc: "Gewinne, obwohl der Gegner fast am Ziel war." },
-  { id: "shutout",  emoji: "🛡️", name: "Blütenweiß",       desc: "Gewinne, ohne dass der Gegner einen Kristall holt." },
+  { id: "shutout",  emoji: "🛡️", name: "Blütenweiss",       desc: "Gewinne, ohne dass der Gegner einen Kristall holt." },
   { id: "fast",     emoji: "🚀", name: "Blitzsieg",        desc: "Gewinne besonders schnell." },
   { id: "boss",     emoji: "👾", name: "Boss besiegt",     desc: "Gewinne gegen den starken Computer." },
-  { id: "worlds",   emoji: "🌍", name: "Weltenherrscher",  desc: "Gewinne ein Spiel mit Weltkräften (Modul 3)." },
+  { id: "worlds",   emoji: "🌍", name: "Weltenherrscher",  desc: "Gewinne ein Spiel mit Weltkräften." },
   { id: "veteran",  emoji: "🎖️", name: "Stammspieler",     desc: "Spiele 10 Partien." },
   { id: "streak10", emoji: "🌟", name: "Zehn in Folge",    desc: "Gewinne 10 Spiele hintereinander." },
   { id: "master",   emoji: "👑", name: "Grossmeister",     desc: "Gewinne insgesamt 25 Spiele." },
   { id: "marathon", emoji: "⏱️", name: "Ausdauer",         desc: "Gewinne ein besonders langes Spiel." },
-  { id: "bossflaw", emoji: "🥇", name: "Makellos gg. Boss", desc: "Schlage den starken Computer ohne Gegenkristall." },
-  { id: "worlds5",  emoji: "🪐", name: "Welten-Kenner",    desc: "Gewinne 5 Spiele mit Weltkräften (Modul 3)." },
+  { id: "bossflaw", emoji: "🥇", name: "Makellos gegen Boss", desc: "Schlage den starken Computer ohne Gegenkristall." },
+  { id: "worlds5",  emoji: "🪐", name: "Welten-Kenner",    desc: "Gewinne 5 Spiele mit Weltkräften." },
   { id: "worldsflaw", emoji: "🌟", name: "Weltmeister",     desc: "Gewinne mit Weltkräften, ohne dass der Gegner einen Kristall holt." },
   { id: "underdog", emoji: "🐺", name: "Underdog",          desc: "Schlage den starken Computer nach einem Rückstand." },
   // --- Exklusiv (besonders selten, edlerer Rahmen) ---
@@ -305,15 +381,34 @@ const ACHS = [
   { id: "centurion", emoji: "🏛️", name: "Hundert Duelle",   desc: "Spiele 100 Partien.", elite: true },
   { id: "perfect",  emoji: "✨", name: "Makelloser Blitz",  desc: "Gewinne blitzschnell UND ohne einen Gegenkristall.", elite: true },
 ];
+const GIFT_EVERY = 3;   // jede 3. Partie schenkt eine Glanzkarte, egal ob gewonnen oder verloren
 const Ach = (() => {
   const KEY = "kb_ach";
-  const blank = () => ({ unlocked: {}, streak: 0, games: 0, wins: 0 });
-  const load = () => { try { return Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return blank(); } };
+  const num = v => Math.min(1e15, Math.max(0, Math.floor(+v) || 0));
+  // Nur bekannte Felder und Kennungen uebernehmen: Der Speicher kann aus einem Sicherungscode stammen.
+  const load = () => {
+    let r = {}; try { r = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) {}
+    const s = { unlocked: {}, streak: num(r.streak), games: num(r.games), wins: num(r.wins), worldWins: num(r.worldWins),
+      giftProg: Math.min(GIFT_EVERY - 1, num(r.giftProg)), gifts: [] };
+    for (const a of ACHS) if (r.unlocked && r.unlocked[a.id]) s.unlocked[a.id] = num(r.unlocked[a.id]) || 1;
+    if (Array.isArray(r.gifts)) s.gifts = MACHINES.map(m => m.id).filter(id => r.gifts.includes(id));
+    return s;
+  };
   const save = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} };
   return {
     all: () => ACHS,
     state: load,
     count: () => Object.keys(load().unlocked || {}).length,
+    // Eine gespielte Partie zaehlt fuer das naechste Geschenk. Liefert { prog, card } (card: neue Glanzkarte oder null).
+    gift() {
+      const s = load(), have = computeGlossy(), next = MACHINES_SORTED.slice().sort((a, b) => a.kraft - b.kraft).find(m => !have.has(m.id));
+      if (!next) return { prog: 0, card: null, done: true };
+      s.giftProg++;
+      let card = null;
+      if (s.giftProg >= GIFT_EVERY) { s.giftProg = 0; s.gifts.push(next.id); card = next; }
+      save(s);
+      return { prog: card ? GIFT_EVERY : s.giftProg, card };
+    },
     // Ergebnis einer Partie verbuchen. Gibt Liste NEU freigeschalteter Erfolge zurueck (Objekte aus ACHS).
     record({ won, round, target, oppC, level, modules }) {
       const s = load();
@@ -425,6 +520,7 @@ function computeGlossy() {
   const u = (Ach.state().unlocked) || {}, cnt = Object.keys(u).length, set = new Set();
   for (const [ach, card] of Object.entries(GLOSSY_BY_ACH)) if (u[ach]) set.add(card);
   for (const m of GLOSSY_MILESTONES) if (cnt >= m.n) set.add(m.card);
+  for (const id of Ach.state().gifts) set.add(id);
   return set;
 }
 function refreshGlossy() { glossyIds = computeGlossy(); }
@@ -472,9 +568,10 @@ function showCardZoom(id) {
   showOverlay(`<div class="zoomscreen">`
     + `<div class="zoomcard${on ? " glossy" : ""}" style="background-image:url('${m.img}')">${foil}</div>`
     + `<h2 class="zoomname">${m.name}</h2>`
+    + sayBtn(`${m.name}. ${BIO[id] || ""}`)
     + `<p class="zoombio">${BIO[id] || ""}</p>${lock}`
     + `<button class="big" id="zoomClose">Zurück</button></div>`);
-  const c = $("#zoomClose"); if (c) c.onclick = () => { Snd.click(); showGlossy(); };
+  const c = $("#zoomClose"); if (c) c.onclick = () => { Voice.stop(); Snd.click(); showGlossy(); };
 }
 function showGlossy() {
   refreshGlossy();
@@ -487,7 +584,7 @@ function showGlossy() {
       + `</div>`;
   }).join("");
   showOverlay(`<div class="glscreen"><h2>✨ Glanzkarten <small>${have}/${MACHINES.length}</small></h2>`
-    + `<p class="glhint">Tippe eine Karte an, um sie gross zu sehen.</p>`
+    + `<p class="glhint">🎁 Jede 3. Partie schenkt dir eine Glanzkarte. Tippe eine Karte an!</p>`
     + `<div class="glgrid">${cells}</div><button class="big" id="glClose">Zurück</button></div>`);
   $$("#overlay .glcell").forEach(el => el.addEventListener("click", () => { Snd.click(); showCardZoom(el.dataset.id); }));
   const c = $("#glClose"); if (c) c.onclick = () => { Snd.click(); hideOverlay(); };
@@ -500,7 +597,7 @@ function applyProgression() {
   seg.querySelectorAll("button").forEach(b => {
     const m = +b.dataset.val, ok = Prog.unlocked(m);
     if (b.classList) b.classList.toggle("locked", !ok);
-    b.innerHTML = ok ? MOD_LABEL[m] : `🔒 Modul ${m} <small>${Prog.have(m)}/${Prog.need(m)} Siege</small>`;
+    b.innerHTML = ok ? MOD_LABEL[m] : `🔒 ${MOD_LABEL[m]} <small>${Prog.have(m)}/${Prog.need(m)} Siege</small>`;
     if (ok) top = Math.max(top, m);
   });
   const cur = seg.querySelector("button.on");
@@ -519,20 +616,28 @@ $$("#menu .seg").forEach(seg => {
     seg.querySelectorAll("button").forEach(x => x.classList.remove("on"));
     b.classList.add("on");
     const opt = seg.dataset.opt, val = b.dataset.val;
-    cfg[opt] = (opt === "target" || opt === "modules") ? +val : (opt === "ai" ? +val : val);
-    if (opt === "mode") $("#opt-ai").style.display = val === "ai" ? "" : "none";
+    cfg[opt] = (opt === "target" || opt === "modules") ? +val : (opt === "ai" ? (val === "auto" ? val : +val) : val);
+    saveCfg();
     Snd.click();
   });
 });
+// Gespeicherte Auswahl in den Knoepfen anzeigen
+for (const opt of ["mode", "target", "ai"])
+  $$(`#menu .seg[data-opt="${opt}"] button`).forEach(b => b.classList.toggle("on", b.dataset.val === String(cfg[opt])));
 applyProgression();   // beim Start: Schloesser + Fortschritt anzeigen, Auswahl auf hoechstes freies Modul
-$("#startBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); startGame(); });
+$("#startBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); keepStorage(); startGame(); });
+// Browser bitten, den Spielstand dauerhaft zu behalten (Zusage je nach Browser).
+function keepStorage() { try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (e) {} }
+$("#setBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); $("#settings").classList.remove("hidden"); });
+$("#setClose").addEventListener("click", () => { Snd.click(); $("#settings").classList.add("hidden"); });
 
 // Stummschalter (dynamisch, unten rechts)
 const muteBtn = document.createElement("button");
 muteBtn.id = "muteBtn"; muteBtn.title = "Ton an/aus"; muteBtn.setAttribute("aria-label", "Ton an/aus");
 muteBtn.innerHTML = `<img class="chromeicon" src="assets/icons/sound.png" alt="">`;
-muteBtn.addEventListener("click", () => { const m = Snd.toggle(); muteBtn.classList.toggle("muted", m); });
-$("#table").appendChild(muteBtn);
+muteBtn.classList.toggle("muted", Snd.muted);
+muteBtn.addEventListener("click", () => { Snd.resume(); const m = Snd.toggle(); muteBtn.classList.toggle("muted", m); if (m) Voice.stop(); });
+$("#app").appendChild(muteBtn);
 FX.start();   // Sternenfeld auch hinter dem Menue
 
 // Menue-Logo (Emblem aus den App-Icons)
@@ -547,11 +652,11 @@ function tryImg(url, apply) {
   const im = new Image(); im.onload = () => apply(url); im.onerror = () => {}; im.src = url;
 }
 // Spielbrett-Buehne: neuer malerischer Arena-Hintergrund im Kartenstil (dunkle ruhige Mitte).
-tryImg("assets/board.png", u => {
+tryImg("assets/board.webp", u => {
   let a = $("#arena"); if (!a) { a = document.createElement("div"); a.id = "arena"; document.body.insertBefore(a, $("#app")); }
   a.style.backgroundImage = `url('${u}')`;
 });
-tryImg("assets/hero.png", u => {
+tryImg("assets/hero.webp", u => {
   const box = document.querySelector(".menu-box");
   if (box && !$("#menuHero")) { const hero = document.createElement("div"); hero.id = "menuHero"; hero.style.backgroundImage = `url('${u}')`; box.insertBefore(hero, box.firstChild); }
 });
@@ -589,10 +694,10 @@ let introVid = null;
     if (typeof sessionStorage !== "undefined" && sessionStorage.getItem("kosmoIntroSeen")) { playIntro(); return; }
     const sp = document.createElement("div"); sp.id = "introsplash";
     const v = document.createElement("video");
-    v.src = "assets/intro.mp4"; v.autoplay = true; v.muted = false; v.playsInline = true; v.preload = "auto";
+    v.src = "assets/intro.mp4"; v.autoplay = true; v.muted = Snd.muted; v.playsInline = true; v.preload = "auto";
     if (v.setAttribute) v.setAttribute("playsinline", "");
     const skip = document.createElement("button"); skip.id = "introskip"; skip.textContent = "Überspringen ▸";
-    const snd = document.createElement("div"); snd.id = "introsound"; snd.textContent = "🔊 Antippen für Ton";
+    const snd = document.createElement("div"); snd.id = "introsound"; snd.textContent = "🔊 Antippen für Ton"; if (Snd.muted) snd.classList.add("gone");
     sp.appendChild(v); sp.appendChild(skip); sp.appendChild(snd);
     (document.body || document.documentElement).appendChild(sp);
     let done = false;
@@ -611,7 +716,7 @@ let introVid = null;
     skip.addEventListener("click", e => { e.stopPropagation(); end("skip"); });
     // Tippen aufs Video: Ton dazuschalten (Browser erlaubt das nur per Geste). Nicht abbrechen.
     sp.addEventListener("click", () => {
-      if (v.muted) { v.muted = false; const q = v.play && v.play(); if (q && q.catch) q.catch(() => {}); snd.classList.add("gone"); }
+      if (v.muted && !Snd.muted) { v.muted = false; const q = v.play && v.play(); if (q && q.catch) q.catch(() => {}); snd.classList.add("gone"); }
     });
     // Erst MIT Ton versuchen; blockt der Browser (kein Nutzer-Gest beim ersten Start), stumm + Pille.
     const p = v.play();
@@ -623,46 +728,53 @@ let introVid = null;
 
 function playIntro() { if (!introVid || !introVid.play) return; const p = introVid.play(); if (p && p.catch) p.catch(() => {}); }
 function backToMenu() {
+  game = null; acting = false; handHidden = false; TUT.active = false;   // laufende Ablaeufe enden beim naechsten wait()
+  Voice.stop(); clearActions();
   $("#table").classList.add("hidden"); $("#menu").classList.remove("hidden");
   if (document.body && document.body.classList) document.body.classList.remove("playing");
   // Defensive Aufraeumung: keine FX-/Coach-Reste ueber dem Menue stehen lassen.
   document.querySelectorAll(".confetti,.coach,.coachring,.coachhand").forEach(n => n.remove());
-  if (typeof Coach !== "undefined" && Coach.clear) Coach.clear();
+  Coach.clear();
   applyProgression();   // Freischaltungen im Menue aktualisieren
+  if (typeof window !== "undefined" && window.kbUpdateWaiting) { location.reload(); return; }   // neue Version erst jetzt laden
   playIntro();
 }
 // Mitten im Spiel nicht versehentlich alles verlieren -> kurze Rueckfrage.
+// Eigenes Element statt #overlay: Was darunter offen ist (Einkommen, Weitergabe), bleibt erhalten.
 $("#menuBtn").addEventListener("click", () => {
-  const inGame = typeof game !== "undefined" && game && game.phase !== "gameover"
-    && document.body.classList.contains("playing");
+  const inGame = game && game.phase !== "gameover" && document.body.classList.contains("playing");
+  if (leaveGate || (game && game.phase === "gameover" && !resultShown)) return;   // Ergebnis kommt gleich -> Sieg nicht verschlucken
   if (!inGame) { backToMenu(); hideOverlay(); return; }
   Snd.click();
-  showOverlay(`<h2>Spiel verlassen?</h2><p>Die laufende Partie geht verloren.</p>
-    <div class="incpick" style="gap:14px;margin-top:6px">
-      <button class="big ghostbtn" id="mbStay">Weiterspielen</button>
-      <button class="big" id="mbLeave">Zum Menü</button>
-    </div>`);
-  $("#mbStay").onclick = () => {
-    Snd.click(); hideOverlay();
-    if (typeof TUT !== "undefined" && TUT.active) return;   // Coach-Overlay liegt schon darunter
-    const h = game.players.find(p => !p.isAI && (game.needsIncome(p.idx) || game.needsCommit(p.idx)));
-    if (h) startHumanTurn(h);
-  };
-  $("#mbLeave").onclick = () => { Snd.click(); backToMenu(); hideOverlay(); };
+  let open; leaveGate = new Promise(r => { open = r; });
+  const d = document.createElement("div"); d.id = "leaveDlg"; d.className = "modal";
+  d.innerHTML = `<div class="modal-box"><h2>Spiel verlassen?</h2><p>Die laufende Partie geht verloren.</p>${sayBtn("Spiel verlassen? Dann ist die Partie weg. Grün heisst weiterspielen.")}
+    <div class="incpick">
+      <button class="pbtn pagain pbig-btn" id="mbStay" aria-label="Weiterspielen"><span class="picon"><svg viewBox="0 0 24 24" class="psvg" aria-hidden="true"><path d="M7 4l13 8-13 8z" fill="#fff"/></svg></span></button>
+      <button class="pbtn phome pbig-btn" id="mbLeave" aria-label="Zum Menü"><span class="picon">${ICON.home}</span></button>
+    </div></div>`;
+  document.body.appendChild(d);
+  const close = () => { Snd.click(); d.remove(); leaveGate = null; open(); };
+  $("#mbStay").onclick = close;
+  $("#mbLeave").onclick = () => { backToMenu(); hideOverlay(); close(); };
 });
 
 // Repraesentative Maschine + Anzeigename je Welt (fuer die Welten-Wahl).
 const WORLD_META = {
-  KOSMOS:  { name: "Kosmos",  img: "cards/KOS-6_Galaxie-Riese.png" },
-  BAU:     { name: "Bau",     img: "cards/BAU-6_Riesen-Kran.png" },
-  TECHNIK: { name: "Technik", img: "cards/TEC-6_Boss-Roboter.png" },
-  TRUCKS:  { name: "Trucks",  img: "cards/TRK-5_Monster-Truck.png" },
+  KOSMOS:  { name: "Kosmos",  img: "cards/KOS-6_Galaxie-Riese.webp" },
+  BAU:     { name: "Bau",     img: "cards/BAU-6_Riesen-Kran.webp" },
+  TECHNIK: { name: "Technik", img: "cards/TEC-6_Boss-Roboter.webp" },
+  TRUCKS:  { name: "Trucks",  img: "cards/TRK-5_Monster-Truck.webp" },
 };
 const WORLD_ORDER = ["BAU", "KOSMOS", "TECHNIK", "TRUCKS"];
 
 function startGame() {
   const hot = cfg.mode === "hot";
-  if (cfg.modules === 3) { pickWorlds(hot); return; }   // Modul 3: erst 2 Welten waehlen
+  if (cfg.modules === 3) {                              // Modul 3: erst 2 Welten waehlen
+    if (Store.get("kb_world_seen")) { pickWorlds(hot); return; }
+    showPanels(WORLD_PANELS, () => { Store.set("kb_world_seen", "1"); pickWorlds(hot); });   // einmal erklaeren, wenn es neu ist
+    return;
+  }
   launchGame(hot, cfg.modules, false, null);
 }
 
@@ -673,7 +785,7 @@ function launchGame(hot, modules, worldPowers, worlds) {
     worldPowers, worlds,
     names: hot ? ["Spieler 1", "Spieler 2"] : ["Du", "Computer"],
     ai: hot ? [false, false] : [false, true],
-    aiLevel: cfg.ai,
+    aiLevel: aiLevelNow(),
   });
   $("#menu").classList.add("hidden"); hideOverlay();
   $("#table").classList.remove("hidden");
@@ -681,17 +793,22 @@ function launchGame(hot, modules, worldPowers, worlds) {
   if (introVid && introVid.pause) introVid.pause();     // im Spiel kein bewegter Hintergrund
   FX.start();
   ["oppDeck", "meDeck"].forEach(id => { if (!$("#" + id)) { const d = document.createElement("div"); d.id = id; d.className = "deckpile"; $("#battle").appendChild(d); } });
-  persp = 0;
+  persp = 0; holder = -1; lastResult = ""; resultShown = false;
   refreshGlossy();   // freigeschaltete Glanzkarten sollen im Spiel schimmern
   advance();
 }
+
+const isHot = () => !!game && game.players.every(p => !p.isAI);   // zwei Menschen an einem Geraet
+let resultShown = false;  // Ergebnis-Bildschirm dieser Partie schon verbucht?
+let holder = -1;          // wer das Geraet gerade in der Hand hat (-1: beide schauen zu)
+let handHidden = false;   // beim Aufdecken schauen beide zu -> Handkarten verdeckt zeigen
 
 const randomTwoWorlds = () => { const a = WORLD_ORDER.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a.slice(0, 2); };
 
 // Modul 3: Welten-Wahl (2 von 4) als grosser Bild-Screen. Hotseat: beide waehlen; gegen Computer waehlt dieser zufaellig.
 function pickWorlds(hot) {
   const pickFor = (who, cb) => {
-    const chosen = [];
+    const chosen = []; let spoken = false;
     const render = () => {
       const cards = WORLD_ORDER.map(w => {
         const m = WORLD_META[w], on = chosen.includes(w), pw = WORLD_POWERS[w];
@@ -707,6 +824,7 @@ function pickWorlds(hot) {
         <button id="wpGo" class="big"${chosen.length === 2 ? "" : " disabled"}>Weiter</button>
         <p class="hint">Jede Welt hat ihre eigene Spezialkraft. Such dir deine zwei Lieblingswelten aus.</p>
       </div>`);
+      if (!spoken) { spoken = true; Voice.say(`${who === "Du" ? "" : who + ". "}Wähle zwei Welten.`); }
       ovi.querySelectorAll(".worldpick").forEach(b => b.addEventListener("click", () => {
         const w = b.dataset.w, i = chosen.indexOf(w);
         if (i >= 0) chosen.splice(i, 1); else if (chosen.length < 2) chosen.push(w);
@@ -801,6 +919,10 @@ function renderBoard() {
     area.querySelector(".batt").style.display = game.opts.modules >= 2 ? "" : "none";
   }
 
+  const two = isHot();
+  $(".opp-slot .slotlabel").textContent = two ? op.name : "Gegner";
+  $(".me-slot .slotlabel").textContent = two ? me.name : "Du";
+
   // Gegnerhand (Rueckseiten)
   const oh = opA.querySelector(".opphand"); oh.innerHTML = "";
   for (let i = 0; i < op.hand.length; i++) oh.appendChild(cardEl(null, { back: true }));
@@ -853,18 +975,14 @@ function slotRenderPre(el, p, hideChoice) {
 // Kampf-Badges, beide OBEN LINKS neben der Kraftzahl: rotes Vollgas-+1 (Truck, ab Runde 1)
 // und gruener Batterie-+2. Auf JEDER gezeigten Kampfkarte gebraucht: Aufdecken, Kampf, stehend.
 function battleBadges(c, card, turbo) {
-  let buff = false;
-  if (card && card.kraft && game && game.opts.worldPowers) {
-    const pw = WORLD_POWERS[card.world];
-    if (pw && pw.selfKraft) {
-      const b = document.createElement("div"); b.className = "buffbadge";
-      b.textContent = "+" + pw.selfKraft; b.title = pw.label; c.appendChild(b); buff = true;
-    }
-  }
-  if (turbo) {  // Batterie-+2: gleicher Ort wie das rote +1; sind beide da, darunter gestapelt.
-    const t = document.createElement("div"); t.className = "turbobadge" + (buff ? " stacked" : "");
-    t.textContent = "+2"; t.title = "Batterie: +2 in diesem Kampf"; c.appendChild(t);
-  }
+  if (!card || !card.kraft) return;
+  const pw = game && game.opts.worldPowers ? WORLD_POWERS[card.world] : null, buff = (pw && pw.selfKraft) || 0;
+  const plus = buff + (turbo ? 2 : 0);
+  if (!plus) return;
+  const add = (cls, txt, title) => { const d = document.createElement("div"); d.className = cls; d.textContent = txt; d.title = title; c.appendChild(d); };
+  add("kraftnow", card.kraft + plus, `Kraft jetzt: ${card.kraft + plus}`);   // liegt genau auf der gedruckten Kraftzahl
+  if (buff) add("buffbadge", "+" + buff, pw.label);
+  if (turbo) add("turbobadge" + (buff ? " stacked" : ""), "+2", "Batterie: +2 in diesem Kampf");
 }
 
 function slotShow(el, card, turbo) {
@@ -909,9 +1027,11 @@ function attachPlay(el, card) {
     }
     if (dragging) { ghost.style.left = ev.clientX + "px"; ghost.style.top = ev.clientY + "px"; slot().classList.toggle("drop", overSlot(ev)); }
   };
+  const off = () => { document.removeEventListener("pointermove", onMove); document.removeEventListener("pointerup", onUp); document.removeEventListener("pointercancel", onUp); };
   const onUp = ev => {
-    document.removeEventListener("pointermove", onMove); document.removeEventListener("pointerup", onUp);
+    off();
     if (ghost) ghost.remove(); el.style.opacity = ""; slot().classList.remove("drop");
+    if (ev.type === "pointercancel" || !game || leaveGate) return;   // System hat die Geste abgebrochen: Karte bleibt auf der Hand
     if (dragging && overSlot(ev)) {
       if (card.kraft) doCommit({ type: "build", uid: card.uid, turbo: false });
       else if (card.kind === "booster") doCommit({ type: "booster", uid: card.uid });
@@ -920,13 +1040,14 @@ function attachPlay(el, card) {
   };
   el.addEventListener("pointerdown", ev => {
     ev.preventDefault(); sx = ev.clientX; sy = ev.clientY; moved = false; dragging = false;
-    document.addEventListener("pointermove", onMove); document.addEventListener("pointerup", onUp);
+    document.addEventListener("pointermove", onMove); document.addEventListener("pointerup", onUp); document.addEventListener("pointercancel", onUp);
   });
 }
 
 function renderHand() {
   const me = game.players[persp];
   const row = $("#meArea .mehand"); row.innerHTML = ""; row.classList.add("hand");
+  if (handHidden) { for (let i = 0; i < me.hand.length; i++) row.appendChild(cardEl(null, { back: true })); lastHandOwner = -1; return; }
   const canAct = acting && game.needsCommit(persp) && !game.needsIncome(persp);
   const affordableBuild = canAct && !me.slot;
   const hideUid = pendPlayUid(me);                 // schon gespielte Karte nicht mehr in der Hand zeigen
@@ -934,18 +1055,11 @@ function renderHand() {
   const n = cards.length, mid = (n - 1) / 2;
   const curSet = new Set(cards.map(c => c.uid));   // Deal-Animation nur fuer wirklich neue Karten (nicht beim Ablegen)
   const sameOwner = lastHandOwner === persp;
-  // Damit die Hand (auch mit 4 Karten) immer in die Bildschirmbreite passt: bei Bedarf ueberlappen.
-  const cardW = 128, gap = 8;
-  const vw = (typeof document !== "undefined" && document.documentElement && document.documentElement.clientWidth)
-    || (typeof window !== "undefined" && window.innerWidth) || 390;
-  const total = n * cardW + (n - 1) * gap, avail = Math.max(240, vw - 18);
-  const overlap = (n > 1 && total > avail) ? Math.ceil((total - avail) / (n - 1)) : 0;
   cards.forEach((card, idx) => {
     const wrap = document.createElement("div"); wrap.className = "handcard";
     const rot = (idx - mid) * 3.4, lift = Math.abs(idx - mid) * 7;
     wrap.style.setProperty("--rot", rot + "deg");
     wrap.style.transform = `rotate(${rot}deg) translateY(${lift}px)`;
-    if (idx > 0 && overlap > 0) wrap.style.marginLeft = -overlap + "px";
     if (selUid === card.uid) wrap.style.zIndex = "12";
     const el = cardEl(card);
     el.dataset.uid = card.uid;                 // damit die Karte beim Legen wiedergefunden wird
@@ -965,11 +1079,15 @@ function renderHand() {
         if (me.slot) why = "Dein Bauplatz ist besetzt — die Maschine kämpft weiter.";
         else if (card.kraft && card.cost > me.fuel) why = `Noch ${card.cost - me.fuel} ⛽ sammeln — dann kannst du sie bauen.`;
         else why = "Diese Karte geht gerade nicht.";
-        flash(why);
+        flash(why); Voice.say(why.replace("⛽", "Kanister"));
       });
     }
     wrap.appendChild(el); row.appendChild(wrap);
   });
+  // Damit die Hand (auch mit 4 Karten) immer passt: bei Bedarf ueberlappen (gemessen, nicht geschaetzt).
+  const cw = n > 1 && row.children[0] ? row.children[0].offsetWidth : 0, avail = (row.clientWidth || 0) - 20;
+  const over = cw && avail > 0 ? Math.ceil((n * cw + (n - 1) * 8 - avail) / (n - 1)) : 0;
+  if (over > 0) [...row.children].forEach((w, i) => { if (i) w.style.marginLeft = -over + "px"; });
   // Leerer Bauplatz markieren, solange der Spieler bauen darf.
   const ms = $("#meSlot"); if (ms) ms.classList.toggle("buildable", affordableBuild);
   lastHandSet = curSet; lastHandOwner = persp;
@@ -987,7 +1105,8 @@ function addBtn(label, fn, ghost) {
 const ICON = {
   build:  `<img class="psvg" src="assets/icons/build.png" alt="">`,
   turbo:  `<img class="psvg" src="assets/icons/turbo.png" alt="">`,
-  save:   `<img class="psvg" src="assets/icons/save.png" alt="">`,
+  // Sparschwein mit Kanister: unterscheidet "Sparen" klar von "Kanister nehmen"
+  save:   `<svg class="psvg" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#20160a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9 33c-4 0-5-4-3-6" fill="none"/><path d="M18 46v9h8v-6h13v6h8V45z" fill="#e97f9d"/><ellipse cx="31" cy="36" rx="22" ry="16" fill="#ff9db8"/><path d="M39 23l9-7 1 12z" fill="#e97f9d"/><rect x="48" y="31" width="10" height="11" rx="5" fill="#ffc2d2"/><path d="M52 35v3M55 35v3" fill="none"/><path d="M23 22h14" stroke-width="4"/></g><circle cx="43" cy="31" r="2.4" fill="#20160a"/><g stroke="#20160a" stroke-width="2"><rect x="24" y="5" width="12" height="14" rx="2.5" fill="#ffc21f"/><path d="M27 9l6 6M33 9l-6 6" stroke="#b9761a"/></g></svg>`,
   repair: `<img class="psvg" src="assets/icons/repair.png" alt="">`,
   tow:    `<img class="psvg" src="assets/icons/tow.png" alt="">`,
   back:   `<img class="psvg" src="assets/icons/back.png" alt="">`,
@@ -1045,11 +1164,13 @@ function showActions(card) {
   }
   iconBtn({ cls: "pback", ghost: true, title: "Zurück", icon: ICON.back,
     fn: () => { selUid = null; renderHand(); baseActions(); } });
+  if (TUT.active) TUT.onActions();
 }
 
 function baseActions() {
   const me = game.players[persp];
   clearActions();
+  if (TUT.active) { TUT.hintCard(); return; }   // Uebungsrunde: nur die eine Karte, kein Sparen
   if (game.opts.modules >= 2 && me.bat >= 2 && me.garage.some(c => c.kraft))
     iconBtn({ cls: "prepair", title: "Reparieren — Maschine zurückholen (kostet 2 Batterien)", icon: ICON.repair,
       cost: costPips("assets/batterie.png", 2), fn: () => { Snd.click(); showRepairPick(); } });
@@ -1078,6 +1199,7 @@ function showRepairPick() {
 let acting = false;
 
 async function advance() {
+  if (!game) return;
   hideOverlay(); clearActions(); selUid = null;
   if (game.phase === "gameover") return winScreen();
 
@@ -1086,18 +1208,25 @@ async function advance() {
   if (!human) return revealAndResolve();       // alle bereit (KI hat schon committed)
 
   persp = human.idx;
-  const hot = cfg.mode === "hot";
-  const otherHumanActed = game.players.some(p => !p.isAI && p.idx !== human.idx && p.pending);
-  if (hot && otherHumanActed) {
-    // Geraet weitergeben
-    acting = false; renderBoardHidden();
-    showOverlay(`<div class="pass-emoji">🔄</div><h2>${human.name} ist dran</h2>
-      <p>Bildschirm an ${human.name} weitergeben, dann tippen.</p>
-      <button class="big" id="goBtn">Bereit</button>`);
-    $("#goBtn").onclick = () => startHumanTurn(human);
-  } else {
-    startHumanTurn(human);
+  if (isHot()) {
+    // Maschine kaempft weiter und nichts zu waehlen -> kein unnoetiges Weitergeben
+    if (!game.needsIncome(human.idx)) {
+      const acts = game.legalActions(human.idx);
+      if (acts.length === 1 && acts[0].type === "none") { game.commit(human.idx, acts[0]); return advance(); }
+    }
+    if (holder !== human.idx) {
+      // Geraet weitergeben, bevor Handkarten sichtbar werden -- auch zu Beginn jeder Runde
+      acting = false; renderBoardHidden();
+      const res = lastResult ? `<div class="incresult">${lastResult}</div>` : "";
+      showOverlay(`${res}<div class="pass-emoji">🔄</div><h2>${human.name} ist dran</h2>
+        <p>Gib das Gerät an ${human.name}. Dann tippen.</p>${sayBtn(`${human.name} ist dran. Gib das Gerät weiter.`)}
+        <button class="big" id="goBtn">Bereit</button>`);
+      Voice.say(`${human.name} ist dran.`);
+      $("#goBtn").onclick = () => { Snd.click(); holder = human.idx; startHumanTurn(human); };
+      return;
+    }
   }
+  startHumanTurn(human);
 }
 
 function renderBoardHidden() {
@@ -1107,13 +1236,14 @@ function renderBoardHidden() {
 }
 
 function startHumanTurn(human) {
-  hideOverlay(); acting = true; persp = human.idx;
+  hideOverlay(); acting = true; handHidden = false; persp = human.idx;
   renderBoard();
   if (game.needsIncome(human.idx)) return promptIncome(human);
   promptCommit(human);
 }
 
 function promptIncome(human) {
+  const g = game;
   clearActions();
   const m2 = game.opts.modules >= 2;
   // Symbole zum Abzaehlen statt Zahlen (Zielgruppe kann noch nicht lesen)
@@ -1124,18 +1254,20 @@ function promptIncome(human) {
     </div>`;
   const resBanner = (lastResult && game.round > 1) ? `<div class="incresult">${lastResult}</div>` : "";
   lastResult = "";
-  showOverlay(`${resBanner}<h2>Einkommen</h2><p>Nimm eines pro Runde — dein Vorrat:</p>${stat}
+  showOverlay(`${resBanner}<h2>Nimm eins!</h2><p>Das hast du schon:</p>${stat}
     <div class="incpick incpick-lbl">
       <div class="incopt"><button class="pbtn pincome pfuel" id="inFuel" title="Treibstoff nehmen" aria-label="Treibstoff nehmen"><img class="pbig xl" src="assets/kanister.png" alt=""></button><div class="pcap"><b>Treibstoff</b><span>Maschinen bauen</span></div></div>
       ${m2 ? `<div class="incopt"><button class="pbtn pincome pbat" id="inBat" title="Batterie nehmen" aria-label="Batterie nehmen"><img class="pbig xl" src="assets/batterie.png" alt=""></button><div class="pcap"><b>Batterie</b><span>+2 Kraft beim Bauen</span></div></div>` : ""}
     </div>`);
+  if (game.round <= 2) Voice.say("Nimm eins: Treibstoff zum Bauen, oder eine Batterie für mehr Kraft.");
   const pick = async k => {
+    Voice.stop();
     game.setIncome(human.idx, k); hideOverlay();
     renderBoard();            // die Ressource ist schon da -> Anzeige zeigt sie
     const sel = k === "bat" ? "#meArea .batt" : "#meArea .tank";
     // das ankommende Symbol laesst die neu gefuellte Zelle deutlich aufpoppen
     flyToken(k === "bat" ? "assets/batterie.png" : "assets/kanister.png", sel, centerOf("#centerMsg"));
-    await sleep(760);
+    if (!await wait(760, g)) return;
     promptCommit(human);
   };
   $("#inFuel").onclick = () => pick("fuel");
@@ -1147,14 +1279,15 @@ function promptCommit(human) {
   const acts = game.legalActions(human.idx);
   if (acts.length === 1 && acts[0].type === "none") {   // Maschine kaempft weiter -> keine Wahl
     flash(`${human.name}: deine Maschine kämpft weiter`);
-    game.commit(human.idx, acts[0]); setTimeout(advance, 1300); return;
+    const g = game; game.commit(human.idx, acts[0]); wait(1300, g).then(ok => { if (ok) advance(); }); return;
   }
   baseActions();
   const kannBauen = acts.some(a => ["build", "booster", "tow", "repair"].includes(a.type));
   const hint = document.createElement("div"); hint.className = "acthint";
   hint.textContent = kannBauen
-    ? "Karte auf deinen Bauplatz ziehen oder antippen — oder „Sparen“."
-    : "Noch nicht genug Treibstoff ⛽ — diese Runde sparen und weiter sammeln.";
+    ? "Tippe eine helle Karte an. Oder spare mit dem Schwein."
+    : "Noch zu wenig Treibstoff. Tippe auf das Sparschwein.";
+  if (game.round <= 2) Voice.say(hint.textContent);
   $("#actionbar").appendChild(hint);
   // Strategie-Nudge in den ersten Runden (Playtester wünschte sich Beispiele/Strategien)
   if (game.round <= 2) {
@@ -1166,15 +1299,19 @@ function promptCommit(human) {
 }
 
 async function doCommit(action) {
-  if (!acting) return;
-  acting = false;
+  if (!acting || !game || leaveGate) return;
+  const g = game;
+  acting = false; Voice.stop();
+  if (TUT.active) Coach.clear();
   clearActions(); selUid = null;
   const card = action.uid != null ? game.handCard(game.players[persp], action.uid) : null;
   if (card) {
     await flyCardToSlot(card);          // ~1 s: Karte schwebt auf den Bauplatz
+    if (game !== g) return;
     Snd.place();                        // Ton beim Aufsetzen, nicht beim Klick
   } else if (action.type === "repair") Snd.place();
   else Snd.click();
+  if (!await wait(0, g)) return;
   game.commit(persp, action);
   renderBoard();                        // Bezahlung sofort sichtbar: Kanister/Batterie runter, Karte aus der Hand
   advance();
@@ -1199,11 +1336,12 @@ function fillCrystalNow(i) {
 
 // ---------- Aufdecken & Kampf ----------
 async function revealAndResolve() {
-  acting = false; persp = 0;
+  const g = game;
+  acting = false; persp = 0; holder = -1; handHidden = isHot();   // ab jetzt schauen beide zu
   sideInfo("");   // Runden-Info ausblenden, jetzt übernimmt die zentrale Aufdeck-/Kampf-Meldung
   const _ms = $("#meSlot"); if (_ms) _ms.classList.remove("buildable");
   renderBoard();
-  await sleep(500);   // kurzer Atemzug, bevor der Countdown startet (Zielgruppe: langsamer)
+  if (!await wait(500, g)) return;   // kurzer Atemzug, bevor der Countdown startet (Zielgruppe: langsamer)
   const A = game.players[0], B = game.players[1];
   const pre = [A.slot, B.slot];
   const disp = i => {
@@ -1216,16 +1354,16 @@ async function revealAndResolve() {
       return { card: game.handCard(p, a.uid), label: "Abschlepper" };
     }
     if (a.type === "booster") return { card: game.handCard(p, a.uid), label: "Booster" };   // kein Emoji nötig
-    if (a.type === "repair") return { label: "🔧 Reparieren" };
-    return { label: "💤 Sparen" };
+    if (a.type === "repair") return { label: "🔧", word: "Reparieren" };
+    return { label: ICON.save, word: "Sparen" };
   };
   // 3 – 2 – 1 – Aufdecken (Gefuehl von "gleichzeitig")
-  for (const n of ["3", "2", "1"]) { flash(n); Snd.tick(); await sleep(680); }
+  for (const n of ["3", "2", "1"]) { flash(n); Snd.tick(); if (!await wait(680, g)) return; }
   Snd.reveal();
   showSlotReveal($("#meSlot"), disp(0));
   showSlotReveal($("#oppSlot"), disp(1));
   flash("Aufdecken!");
-  await sleep(1100);
+  if (!await wait(1100, g)) return;
 
   // --- Kampfsequenz (~2 s): nur wenn wirklich zwei Maschinen aufeinandertreffen ---
   const d0 = disp(0), d1 = disp(1);
@@ -1238,10 +1376,10 @@ async function revealAndResolve() {
     if (oc) oc.classList.add("fight");
     worldFx(d0.card, meP); worldFx(d1.card, opP);
     shake(0.45);
-    await sleep(700);
+    if (!await wait(700, g)) return;
     worldFx(d0.card, meP, true); worldFx(d1.card, opP, true);   // zweite, staerkere Welle
     shake(0.7);
-    await sleep(700);
+    if (!await wait(700, g)) return;
     if (mc) mc.classList.remove("fight");     // vor win/lose entfernen, sonst ueberschreibt es die Animation
     if (oc) oc.classList.remove("fight");
   }
@@ -1264,6 +1402,7 @@ async function revealAndResolve() {
       FX.burst(mid.x, mid.y, "255,180,60", 20, { spread: 11 });   // Fallback ohne Weltkampf
     }
     const meP = centerOf("#meSlot"), opP = centerOf("#oppSlot");
+    if (Math.abs(meP.y - opP.y) < 40) { meP.x -= 88; opP.x -= 88; meP.y += 30; opP.y += 30; }   // Karten nebeneinander: Zahl auf die eigene Karte
     if (clash.winner === -1) {
       markSlot("#meSlot", "lose"); markSlot("#oppSlot", "lose"); FX.burst(mid.x, mid.y, "255,90,90", 30);
       floatText(meP.x + 88, meP.y, clash.ea, "#ffd479", true); floatText(opP.x + 88, opP.y, clash.eb, "#ffd479", true);
@@ -1292,11 +1431,12 @@ async function revealAndResolve() {
     Snd.place();
     worldFx(thruCard, sc);                                  // Anfahren
     shake(0.5);
-    await sleep(430);
-    const gap = { x: sc.x, y: sc.y + (meScored ? -175 : 175) };   // dort, wo der Gegner fehlt
+    if (!await wait(430, g)) return;
+    const other = centerOf(meScored ? "#oppSlot" : "#meSlot");
+    const gap = Math.abs(other.y - sc.y) < 40 ? other : { x: sc.x, y: sc.y + (meScored ? -175 : 175) };   // dort, wo der Gegner fehlt
     worldFx(thruCard, gap, true);                           // Durchbruch
     FX.ring(gap.x, gap.y, "87,208,232", 10);
-    await sleep(380);
+    if (!await wait(380, g)) return;
     Snd.score();
     // Grosser Kristall poppt an der Luecke auf und wandert dann in den Zaehler
     bigCrystalPop(gap.x, gap.y, meScored ? "#meArea .crystals" : "#oppArea .crystals");
@@ -1304,7 +1444,7 @@ async function revealAndResolve() {
     flash(`${scName} ${scKommt} durch — ein Kristall!`);
     fillCrystalNow(score.i);   // Zaehler SOFORT auffuellen (nicht nur animieren) — Playtester-Wunsch
     pulseCrystals(score.i);
-    await sleep(760);
+    if (!await wait(760, g)) return;
     if (el) el.classList.remove("through");
   } else if (!towed) {
     flash("Nichts passiert");
@@ -1312,7 +1452,7 @@ async function revealAndResolve() {
   drainFx(ev);   // Modul 3: Brems-Effekte sichtbar machen (Gegner verliert Kanister/Batterie)
   lastResult = summarizeResult(ev);   // fürs nächste Einkommens-Overlay merken
   const win = ev.find(e => e.t === "win");
-  await sleep(win ? 1900 : 2600);   // Zahlen/Kristall stehen ~2,2 s -> Ergebnis nicht vorher wegnehmen
+  if (!await wait(win ? 1900 : 2600, g)) return;   // Zahlen/Kristall stehen ~2,2 s -> Ergebnis nicht vorher wegnehmen
   if (TUT.active) { TUT.afterResolve(ev); return; }   // Tutorial fuehrt selbst weiter
   advance();
 }
@@ -1329,8 +1469,8 @@ function showSlotReveal(el, d) {
       const r = el.getBoundingClientRect(); FX.ring(r.left + r.width / 2, r.top + r.height / 2, "150,190,255", 16);
     } else {
       el.classList.add("empty");
-      const s = document.createElement("div"); s.style.cssText = "font-size:13px;color:#8aa;text-align:center;padding:6px";
-      s.textContent = d.label || ""; el.appendChild(s);
+      const s = document.createElement("div"); s.className = "slotnote";
+      s.innerHTML = `${d.label || ""}<span>${d.word || ""}</span>`; el.appendChild(s);   // nur eigene feste Texte
     }
   };
   if (back && fxOn()) { back.classList.add("flipout"); setTimeout(() => build(true), 190); }
@@ -1347,11 +1487,11 @@ function playFullscreenVideo(src, onDone, poster) {
   const v = document.createElement("video");
   // Sieg/Niederlage laufen NACH Nutzer-Interaktion -> Ton-Autoplay ist erlaubt. Erst MIT Ton
   // versuchen; falls der Browser blockt, stumm weiterlaufen und "Antippen fuer Ton" zeigen.
-  v.src = src; v.autoplay = true; v.muted = false; v.playsInline = true; v.preload = "auto";
+  v.src = src; v.autoplay = true; v.muted = Snd.muted; v.playsInline = true; v.preload = "auto";
   if (poster) v.poster = poster;                 // Startbild statt Schwarzbild vor dem Abspielen
   if (v.setAttribute) { v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); }
   const skip = document.createElement("button"); skip.className = "fsskip"; skip.textContent = "Überspringen ▸";
-  const snd = document.createElement("div"); snd.className = "fssound"; snd.textContent = "🔊 Antippen für Ton";
+  const snd = document.createElement("div"); snd.className = "fssound" + (Snd.muted ? " gone" : ""); snd.textContent = "🔊 Antippen für Ton";
   sp.appendChild(v); sp.appendChild(skip); sp.appendChild(snd);
   document.body.appendChild(sp);
   let done = false, watchdog = 0, startGuard = 0, lastProgress = Date.now();
@@ -1371,7 +1511,7 @@ function playFullscreenVideo(src, onDone, poster) {
   v.addEventListener("playing", () => { bump(); if (startGuard) { clearTimeout(startGuard); startGuard = 0; } });
   watchdog = setInterval(() => { if (v.ended) return end(); if (Date.now() - lastProgress > 25000) end(); }, 3000);
   skip.addEventListener("click", e => { e.stopPropagation(); end(); });
-  sp.addEventListener("click", () => { if (v.muted) { v.muted = false; const q = v.play && v.play(); if (q && q.catch) q.catch(() => {}); snd.classList.add("gone"); } });
+  sp.addEventListener("click", () => { if (v.muted && !Snd.muted) { v.muted = false; const q = v.play && v.play(); if (q && q.catch) q.catch(() => {}); snd.classList.add("gone"); } });
   const p = v.play();
   if (p && p.then) p.then(() => { snd.classList.add("gone"); })   // Ton laeuft -> Pille weg
     .catch(() => { v.muted = true; const q = v.play && v.play(); if (q && q.catch) q.catch(() => {}); }); // blockiert -> stumm, Pille bleibt
@@ -1382,36 +1522,60 @@ function winScreen() {
   ["#meSlot", "#oppSlot"].forEach(s => { const el = $(s); if (el) { el.innerHTML = ""; el.classList.add("empty"); } });
   ["#meArea .handrow", "#oppArea .handrow", ".opphand"].forEach(s => { const el = document.querySelector(s); if (el) el.innerHTML = ""; });
   document.querySelectorAll(".bigcrystal, .floattext, .worldfx").forEach(e => e.remove());
-  const w = game.players[game.winner];
-  const humanWon = !w.isAI;
+  resultShown = true;
+  const w = game.players[game.winner], rounds = game.round;
+  const humanWon = !w.isAI, vsAI = game.players.some(p => p.isAI) && cfg.mode === "ai";
   // Nur Siege gegen den Computer zaehlen fuer die Freischaltung.
-  const unlocked = (humanWon && cfg.mode === "ai") ? Prog.addWin(cfg.modules) : 0;
-  if (humanWon && cfg.mode === "ai") applyProgression();
+  const unlocked = (humanWon && vsAI) ? Prog.addWin(cfg.modules) : 0;
+  if (humanWon && vsAI) applyProgression();
   // Erfolge verbuchen (nur gegen den Computer; Sieg UND Niederlage, damit die Serie stimmt).
-  let freshAch = [];
-  if (cfg.mode === "ai") {
-    const foe = game.players.find(p => p.isAI) || game.players[1 - game.winner];
-    freshAch = Ach.record({ won: humanWon, round: game.round, target: game.opts.target,
-      oppC: foe ? foe.crystals : 0, level: cfg.ai, modules: cfg.modules });
+  let freshAch = [], gift = null;
+  const foe = game.players.find(p => p.isAI) || game.players[1 - game.winner];
+  const me = game.players.find(p => !p.isAI) || w;
+  if (vsAI) {
+    freshAch = Ach.record({ won: humanWon, round: rounds, target: game.opts.target,
+      oppC: foe ? foe.crystals : 0, level: game.opts.aiLevel, modules: cfg.modules });
+    gift = Ach.gift();                       // jede Partie zaehlt, auch eine verlorene
+    if (cfg.ai === "auto") Auto.record(humanWon);
     refreshGlossy();   // neue Erfolge -> evtl. neue Glanzkarte freigeschaltet
   }
+  const stones = n => n === 1 ? "1 Kristall" : `${n} Kristalle`;
   const show = () => {
-    FX.rain(); FX.burst(innerWidth / 2, innerHeight / 2, "255,207,63", 60, { spread: 14, g: 0.12 }); shake(1.4);
-    humanWon ? Snd.win() : Snd.lose();
-    const unlockMsg = unlocked ? `<div class="unlockbanner">🎉 ${MOD_LABEL[unlocked]} freigeschaltet!</div>` : "";
+    const unlockMsg = unlocked ? `<div class="unlockbanner">🎉 Neu: ${MOD_LABEL[unlocked]}!</div>` : "";
     const achMsg = freshAch.length ? `<div class="achunlocks"><div class="achunlead">Neuer Erfolg!</div>`
       + freshAch.map(a => `<div class="achpop"><span class="achpe">${achSVG(a.id, true)}</span><span class="acht"><b>${a.name}</b>${a.desc}</span></div>`).join("")
       + `</div>` : "";
-    showOverlay(`<div class="winbanner">🏆 ${w.name} ${w.name === "Du" ? "gewinnst" : "gewinnt"}!</div>
-      <div class="wingems">${"◆".repeat(w.crystals)}</div>
-      <p>${w.crystals} Kristalle gesammelt in ${game.round} Runden.</p>
+    let giftMsg = "";
+    if (gift && !gift.done) {
+      const dots = Array.from({ length: GIFT_EVERY }, (_, i) => `<i class="${i < gift.prog ? "on" : ""}"></i>`).join("");
+      giftMsg = gift.card
+        ? `<div class="giftbox open"><div class="glcard glossy" style="background-image:url('${gift.card.img}')"><div class="foil"></div></div><b>🎁 Neue Glanzkarte:<br>${gift.card.name}</b></div>`
+        : `<div class="giftbox" role="img" aria-label="${gift.prog} von ${GIFT_EVERY} bis zum Geschenk"><span class="giftdots">${dots}</span><span class="gifticon">🎁</span></div>`;
+    }
+    let title, line;
+    if (humanWon) {
+      FX.rain(); FX.burst(innerWidth / 2, innerHeight / 2, "255,207,63", 60, { spread: 14, g: 0.12 }); shake(1.4); Snd.win();
+      title = `🏆 ${w.name} ${w.name === "Du" ? "gewinnst" : "gewinnt"}!`;
+      line = `${stones(w.crystals)} in ${rounds} Runden.`;
+    } else {                                 // Niederlage: ruhig und freundlich, ohne Pokal und Glitzer fuer den Gegner
+      title = "👍 Gut gespielt!";
+      line = me.crystals ? `Du hast ${stones(me.crystals)} geholt. Nochmal?` : "Diesmal war der Computer schneller. Nochmal?";
+    }
+    const giftTalk = gift && gift.card ? ` Geschenk! Du bekommst eine Glanzkarte: ${gift.card.name}.` : "";
+    const talk = `${title} ${line}${unlocked ? ` Neu freigeschaltet: ${MOD_LABEL[unlocked]}.` : ""}${giftTalk}`;
+    const own = humanWon ? w.crystals : me.crystals;
+    showOverlay(`<div class="winbanner">${title}</div>
+      ${own ? `<div class="wingems" aria-hidden="true">${"◆".repeat(own)}</div>` : ""}
+      <p>${line}</p>${sayBtn(talk)}
+      ${giftMsg}
       ${unlockMsg}
       ${achMsg}
       <div class="incpick" style="margin-top:16px">
         <button class="pbtn pagain pbig-btn" id="againBtn" title="Nochmal spielen" aria-label="Nochmal spielen"><span class="picon">${ICON.again}</span></button>
         <button class="pbtn phome pghost pbig-btn" id="menu2" title="Zurück zum Menü" aria-label="Zurück zum Menü"><span class="picon">${ICON.home}</span></button>
       </div>`);
-    $("#againBtn").onclick = () => { Snd.click(); startGame(); };
+    setTimeout(() => { if (!ov.classList.contains("hidden")) Voice.say(talk); }, humanWon ? 1600 : 300);
+    $("#againBtn").onclick = () => { Voice.stop(); Snd.click(); startGame(); };
     $("#menu2").onclick = () => { Snd.click(); hideOverlay(); backToMenu(); };
   };
   // Sieg- bzw. Niederlage-Sequenz als Vollbild, danach der Ergebnis-Bildschirm.
@@ -1422,80 +1586,77 @@ function winScreen() {
 const Coach = {
   el: null,
   clear() { if (this.el && this.el.remove) this.el.remove(); this.el = null; },
-  point(sel, text, onTap) {
+  // guide=true: nichts abdecken, das Kind tippt SELBST auf das markierte Ding. Sonst: Tipp irgendwohin = weiter.
+  point(sel, text, onTap, guide = false) {
     this.clear();
     if (typeof document === "undefined" || !document.createElement) { onTap && onTap(); return; }
-    const c = document.createElement("div"); c.className = "coach";
-    let ring = "";
+    const c = document.createElement("div"); c.className = "coach" + (guide ? " guide" : "");
+    let ring = "", pos = "";
     const t = sel && document.querySelector(sel);
     if (t && t.getBoundingClientRect) {
-      const r = t.getBoundingClientRect();
-      if (r.width) ring = `<div class="coachring" style="left:${r.left - 10}px;top:${r.top - 10}px;width:${r.width + 20}px;height:${r.height + 20}px"></div>`
-        + `<div class="coachhand" style="left:${r.left + r.width / 2 - 20}px;top:${r.top + r.height + 4}px">👆</div>`;
+      const r = t.getBoundingClientRect(), H = innerHeight;
+      if (r.width) {
+        ring = `<div class="coachring" style="left:${r.left - 10}px;top:${r.top - 10}px;width:${r.width + 20}px;height:${r.height + 20}px"></div>`
+          + `<div class="coachhand" style="left:${r.left + r.width / 2 - 20}px;top:${Math.min(H - 56, r.top + r.height - 18)}px">👆</div>`;
+        // Sprechblase neben das Ziel, nie darauf
+        pos = r.top + r.height / 2 > H * 0.45 ? `bottom:${Math.min(H - 150, H - r.top + 22)}px` : `bottom:auto;top:${Math.min(H - 170, r.bottom + 46)}px`;
+      }
     }
-    c.innerHTML = ring + `<div class="coachbubble"><div class="coachtext">${text}</div><div class="coachtap">✔ tippen</div></div>`;
+    c.innerHTML = ring + `<div class="coachbubble" style="${pos}"><div class="coachtext">${text}</div>${sayBtn(text)}${guide ? "" : '<div class="coachtap">👆 Weiter</div>'}</div>`;
     if (document.body) document.body.appendChild(c);
-    const go = () => { if (this.el !== c) return; if (Snd.click) Snd.click(); this.clear(); onTap && onTap(); };
-    c.addEventListener("click", go);
+    if (!guide) c.addEventListener("click", () => { if (this.el !== c) return; if (Snd.click) Snd.click(); Voice.stop(); this.clear(); onTap && onTap(); });
     this.el = c;
+    Voice.say(text);
   },
   say(text, onTap) { this.point(null, text, onTap); },
 };
+
+// Einmalige Erklaerung, wenn die Weltkraefte zum ersten Mal gewaehlt werden
+const WORLD_PANELS = [
+  { img: "cards/TRK-5_Monster-Truck.webp", t: "Neu: <b>Weltkräfte</b>! Wähle 2 von 4 Welten. Jede hat eine eigene Kraft." },
+  { img: "cards/BAU-5_Turbo-Bagger.webp", t: "<b>Bau</b> und <b>Kosmos</b> nehmen dem Gegner einen Kanister weg." },
+  { img: "cards/TEC-6_Boss-Roboter.webp", t: "<b>Trucks</b> sind um 1 stärker. <b>Technik</b> nimmt dem Gegner nach einem Sieg Kanister und Batterie weg." },
+];
+function showPanels(P, onDone) {
+  let i = 0;
+  const render = () => {
+    const p = P[i], last = i === P.length - 1;
+    showOverlay(`<div class="tutpanel">
+      <div class="tutimg" style="background-image:url('${p.img}')"></div>
+      <div class="tuttext">${p.t}</div>${sayBtn(p.t)}
+      <div class="tutnav">
+        ${i > 0 ? `<button class="tutround" id="tp" aria-label="Zurück">‹</button>` : `<span class="tutround ghost"></span>`}
+        <div class="tutdots">${P.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
+        <button class="big tutnext" id="tn">${last ? "Los! ▶" : "Weiter ›"}</button>
+      </div></div>`);
+    Voice.say(p.t);
+    $("#tn").onclick = () => { Snd.click(); Voice.stop(); if (last) { hideOverlay(); onDone(); } else { i++; render(); } };
+    if ($("#tp")) $("#tp").onclick = () => { Snd.click(); i--; render(); };
+  };
+  render();
+}
 
 const TUT = {
   active: false,
   seen() { try { return !!localStorage.getItem("kb_tut_seen"); } catch (e) { return false; } },
   done() { try { localStorage.setItem("kb_tut_seen", "1"); } catch (e) {} },
-  start() { this.showPanels(() => this.play()); },
+  start() { this.play(); },   // keine Textseiten: gleich spielen, eine Regel pro Runde
   offer() {
-    showOverlay(`<div class="tutoffer"><h2>🎓 Neu hier?</h2><p>Sollen wir zusammen eine kurze Übungsrunde spielen?</p>
+    showOverlay(`<div class="tutoffer"><h2>🎓 Neu hier?</h2><p>Sollen wir zusammen üben?</p>${sayBtn("Neu hier? Sollen wir zusammen üben?")}
       <div class="tutofferbtns">
         <button class="big" id="tofferYes">Ja, zeig mir! ▶</button>
         <button class="big ghostbtn" id="tofferNo">Später</button>
       </div></div>`);
-    $("#tofferYes").onclick = () => { Snd.click(); hideOverlay(); TUT.start(); };
+    $("#tofferYes").onclick = () => { Snd.resume(); Snd.click(); hideOverlay(); TUT.start(); };
     $("#tofferNo").onclick = () => { Snd.click(); hideOverlay(); TUT.done(); };
-  },
-  // ---- illustrierte Kurzregeln ----
-  showPanels(onDone) {
-    const P = [
-      { img: "assets/hero.png", t: "Zwei Maschinen treten gegeneinander an. 🤖🚚" },
-      { img: "assets/kanister.png", t: "Jede Runde nimmst du <b>eines</b>: einen Kanister ⛽ zum Bauen — oder eine Batterie 🔋 für Extra-Kraft." },
-      { img: "assets/kristall.png", t: "Beim Aufdecken gewinnt die <b>größere Zahl</b>." },
-      { img: "assets/kristall.png", t: "Die Siegermaschine <b>bleibt stehen</b> und kämpft weiter." },
-      { img: "assets/kristall.png", t: "Steht sie allein da (der Gegner hat keine), kommt sie <b>durch</b> und holt einen Kristall ⬦." },
-      { img: "cards/TRK-5_Monster-Truck.png", t: "Extra – <b>Weltkräfte</b>: Du wählst 2 von 4 Welten, jede mit eigener Kraft." },
-      { img: "cards/BAU-5_Turbo-Bagger.png", t: "<b>Bau</b> & <b>Kosmos</b>: der Gegner verliert einen Kanister ⛽ — ab Runde 2." },
-      { img: "cards/TRK-5_Monster-Truck.png", t: "<b>Truck</b>: +1 Kraft, schon ab Runde 1. <b>Technik</b>: bei einem Kampf-Sieg Kanister & Batterie weg." },
-      { img: "assets/kristall.png", t: "Wer zuerst genug Kristalle hat, <b>gewinnt</b>! 🏆" },
-    ];
-    let i = 0;
-    const render = () => {
-      const p = P[i], last = i === P.length - 1;
-      showOverlay(`<div class="tutpanel">
-        <div class="tutimg" style="background-image:url('${p.img}')"></div>
-        <div class="tuttext">${p.t}</div>
-        <div class="tutnav">
-          ${i > 0 ? `<button class="tutround" id="tp">‹</button>` : `<span class="tutround ghost"></span>`}
-          <div class="tutdots">${P.map((_, k) => `<i class="${k === i ? "on" : ""}"></i>`).join("")}</div>
-          <button class="big tutnext" id="tn">${last ? "Los geht's! ▶" : "Weiter ›"}</button>
-        </div>
-        <div class="tutfoot"><button class="tutlink" id="tposter">📖 Alle Regeln</button><button class="tutlink" id="tskip">Überspringen</button></div>
-      </div>`);
-      $("#tn").onclick = () => { Snd.click(); if (last) { hideOverlay(); onDone(); } else { i++; render(); } };
-      if ($("#tp")) $("#tp").onclick = () => { Snd.click(); i--; render(); };
-      $("#tposter").onclick = () => { Snd.click(); TUT.showPoster(); };
-      $("#tskip").onclick = () => { Snd.click(); hideOverlay(); TUT.done(); backToMenu(); };
-    };
-    render();
   },
   showPoster() {
     const o = document.createElement("div"); o.className = "posterview";
-    o.innerHTML = `<img src="assets/kurzregeln.png" alt="Regeln"><button class="posterclose" aria-label="Schließen">✕</button>`;
+    o.innerHTML = `<img src="assets/kurzregeln.webp" alt="Regeln"><button class="posterclose" aria-label="Schliessen">✕</button>`;
     o.addEventListener("click", () => o.remove());
     document.body.appendChild(o);
   },
-  // ---- gefuehrtes Spiel (Modul 1, Ziel 2, gerigt) ----
+  // ---- gefuehrtes Spiel (Ziel 2, sicherer Sieg) ----
   play() {
     $("#menu").classList.add("hidden"); hideOverlay();
     $("#table").classList.remove("hidden");
@@ -1504,55 +1665,53 @@ const TUT = {
     FX.start();
     ["oppDeck", "meDeck"].forEach(id => { if (!$("#" + id)) { const d = document.createElement("div"); d.id = id; d.className = "deckpile"; $("#battle").appendChild(d); } });
     // Modul 2, damit die Batterie im Tutorial wirklich existiert (geführte Einkommens-Wahl).
+    resultShown = false; holder = -1; handHidden = false; lastResult = "";
     game = new Game({ modules: 2, target: 2, deckDoubled: true, boosters: 0, tows: 0, names: ["Du", "Computer"], ai: [false, true], aiLevel: 0 });
     const me = game.players[0], op = game.players[1];
     const pull = (p, k) => { const idx = p.deck.findIndex(c => c.kraft === k); return idx >= 0 ? p.deck.splice(idx, 1)[0] : p.deck.pop(); };
     const strong = pull(me, 3), weak = pull(op, 1);   // Spieler stark (Kraft 3), Gegner schwach (Kraft 1)
     game.round = 1; game.phase = "act";
-    // fuel 4 reicht für die starke Maschine (Kosten 3) in BEIDEN Zweigen — auch wenn das Kind die Batterie nimmt.
-    Object.assign(me, { income: "fuel", fuel: 4, bat: 0, crystals: 0, slot: null, slotTurbo: false, pending: null, hand: [strong], deck: [], garage: [] });
+    // 2 Kanister reichen für die Maschine (Kraft 3 kostet 2) in BEIDEN Zweigen — auch wenn das Kind die Batterie nimmt.
+    Object.assign(me, { income: "fuel", fuel: 2, bat: 0, crystals: 0, slot: null, slotTurbo: false, pending: null, hand: [strong], deck: [], garage: [] });
     Object.assign(op, { income: "fuel", fuel: 1, bat: 0, crystals: 0, slot: null, slotTurbo: false, hand: [weak], deck: [], garage: [] });
     op.pending = { type: "build", uid: weak.uid, turbo: false };   // Gegner baut Runde 1 eine kleine Maschine
     game.aiChoose = (p) => { const c = p.hand.find(x => x.kraft && x.cost <= p.fuel); return (game.round <= 1 && c) ? { type: "build", uid: c.uid, turbo: false } : { type: "pass" }; };
-    this.active = true; this.turboBranch = false; persp = 0; renderBoard();
-    Coach.say("Willkommen! 👋 Wir spielen zusammen — und du gewinnst. Zuerst: Was nimmst du?", () => this.income());
+    this.active = true; persp = 0; renderBoard();
+    Coach.say("Hallo! 👋 Wir üben zusammen.", () => this.income());
   },
   // Geführte Einkommens-Wahl: das Kind wählt Treibstoff ODER Batterie; beide Zweige führen zum Sieg.
   income() {
     persp = 0; renderBoard();
     const me = game.players[0];
-    showOverlay(`<div class="tutincome"><h2>Nimm eine Sache</h2>
-      <p>Jede Runde nimmst du <b>eines</b>: Treibstoff zum Bauen — oder eine Batterie für Extra-Kraft. Wähl selbst!</p>
+    showOverlay(`<div class="tutincome"><h2>Nimm eins!</h2>${sayBtn("Nimm eins: Treibstoff zum Bauen, oder eine Batterie für mehr Kraft.")}
       <div class="incpick incpick-lbl">
         <div class="incopt"><button class="pbtn pincome pfuel" id="tinFuel" title="Treibstoff nehmen" aria-label="Treibstoff nehmen"><img class="pbig xl" src="assets/kanister.png" alt=""></button><div class="pcap"><b>Treibstoff</b><span>Maschinen bauen</span></div></div>
         <div class="incopt"><button class="pbtn pincome pbat" id="tinBat" title="Batterie nehmen" aria-label="Batterie nehmen"><img class="pbig xl" src="assets/batterie.png" alt=""></button><div class="pcap"><b>Batterie</b><span>+2 Kraft beim Bauen</span></div></div>
       </div></div>`);
+    Voice.say("Nimm eins: Treibstoff zum Bauen, oder eine Batterie für mehr Kraft.");
     const pick = (k) => {
       Snd.click(); hideOverlay();
-      if (k === "bat") { me.income = "bat"; me.bat = 1; this.turboBranch = true; }
-      else { me.income = "fuel"; me.fuel += 1; this.turboBranch = false; }
+      if (k === "bat") { me.income = "bat"; me.bat = 1; }
+      else { me.income = "fuel"; me.fuel += 1; }
       renderBoard();
-      const msg = k === "bat"
-        ? "Eine Batterie! 🔋 Damit baust du gleich mit <b>Turbo</b> — deine Maschine wird noch stärker."
-        : "Treibstoff ⛽ — damit baust du gleich deine Maschine.";
-      Coach.say(msg, () => this.round());
+      this.round();
     };
     $("#tinFuel").onclick = () => pick("fuel");
     $("#tinBat").onclick = () => pick("bat");
   },
   round() {
-    persp = 0; renderBoard();
+    if (!this.active || !game) return;
+    persp = 0;
     const me = game.players[0];
     if (me.slot) {
-      Coach.point("#meSlot", "Deine Maschine kämpft weiter und holt einen Kristall. Tipp zum Aufdecken!", () => { me.pending = { type: "none" }; TUT.go(); });
-    } else {
-      const card = me.hand.find(c => c.kraft && c.cost <= me.fuel) || me.hand[0];
-      const turbo = !!this.turboBranch && me.bat > 0;   // nur wenn das Kind die Batterie genommen hat
-      const txt = turbo
-        ? "Tipp deine Maschine — mit der Batterie baust du sie mit Turbo!"
-        : "Tipp deine Maschine — sie ist stärker als die des Gegners!";
-      Coach.point("#meArea .mehand .card", txt, () => { me.pending = { type: "build", uid: card.uid, turbo }; this.turboBranch = false; TUT.go(); });
-    }
+      renderBoard();
+      Coach.point("#meSlot", "Deine Maschine bleibt stehen. Ist sie allein, holt sie einen Kristall!", () => { if (!game) return; me.pending = { type: "none" }; TUT.go(); });
+    } else { acting = true; renderBoard(); this.hintCard(); }   // das Kind spielt den Zug wirklich selbst
+  },
+  hintCard() { Coach.point("#meArea .mehand .card", "Tippe deine Maschine an!", null, true); },
+  onActions() {
+    const turbo = !!$("#actionbar .pturbo");
+    Coach.point(turbo ? "#actionbar .pturbo" : "#actionbar .pbuild", turbo ? "Mit der Batterie wird sie stärker: aus 3 wird 5!" : "Jetzt bauen!", null, true);
   },
   go() { Coach.clear(); revealAndResolve(); },   // Ende wird in revealAndResolve via afterResolve abgefangen
   afterResolve(ev) {
@@ -1560,15 +1719,16 @@ const TUT = {
     const score = ev.find(e => e.t === "score" && e.i === 0);
     const clash = ev.find(e => e.t === "clash" && e.winner === 0);
     let msg = "Weiter geht's!";
-    if (score) { const left = game.opts.target - game.players[0].crystals; msg = left > 0 ? `Ein Kristall! ⬦ Noch ${left} bis zum Sieg.` : "Ein Kristall! ⬦"; }
-    else if (clash) msg = "Die größere Zahl gewinnt! 💪 Deine Maschine bleibt stehen.";
-    setTimeout(() => Coach.say(msg, () => this.round()), 250);
+    if (score) { const left = game.opts.target - game.players[0].crystals; msg = left > 0 ? `Ein Kristall! Noch ${left} bis zum Sieg.` : "Ein Kristall!"; }
+    else if (clash) msg = "Die grössere Zahl gewinnt! 💪";
+    const g = game; wait(250, g).then(ok => { if (ok) Coach.say(msg, () => this.round()); });
   },
   finish() {
-    this.active = false; Coach.clear(); this.done();
+    this.active = false; Coach.clear(); this.done(); resultShown = true;
+    Voice.say("Geschafft! Jetzt kannst du spielen.");
     FX.rain(); if (Snd.win) Snd.win(); shake(1.2);
     showOverlay(`<div class="winbanner">🏆 Geschafft — du hast gewonnen!</div>
-      <p>Jetzt kennst du das Spiel. Viel Spaß! 🚀</p>
+      <p>Jetzt kennst du das Spiel. Viel Spass! 🚀</p>
       <div class="incpick" style="margin-top:16px">
         <button class="pbtn pagain pbig-btn" id="tagain" title="Nochmal lernen" aria-label="Nochmal lernen"><span class="picon">${ICON.again}</span></button>
         <button class="pbtn phome pghost pbig-btn" id="tmenu" title="Zum Menü" aria-label="Zum Menü"><span class="picon">${ICON.home}</span></button>
@@ -1577,6 +1737,78 @@ const TUT = {
     $("#tmenu").onclick = () => { Snd.click(); hideOverlay(); backToMenu(); };
   },
 };
+// ================= ELTERNBEREICH =================
+// Nur fuer Erwachsene: Datenschutz, Spielstand sichern, Vorlesen, Regeln. Keine Links nach aussen.
+const APP_VERSION = "77";
+const Backup = {
+  KEYS: ["kb_ach", "kb_wins_m1", "kb_wins_m2", "kb_auto", "kb_tut_seen", "kb_world_seen"],
+  make() {
+    const o = {}; for (const k of this.KEYS) { const v = Store.get(k); if (v !== null) o[k] = v; }
+    o.kb_ach = JSON.stringify(Ach.state());        // nur gepruefte Felder
+    return "KB1." + btoa(JSON.stringify(o));
+  },
+  // Prueft streng und uebernimmt nur bekannte Felder. true = geklappt.
+  restore(code) {
+    try {
+      const t = String(code).replace(/\s+/g, ""); if (!t.startsWith("KB1.") || t.length > 20000) return false;
+      const o = JSON.parse(atob(t.slice(4))); if (!o || typeof o !== "object" || typeof o.kb_ach !== "string") return false;
+      const ach = JSON.parse(o.kb_ach); if (!ach || typeof ach !== "object") return false;
+      const int = v => String(Math.min(99999, Math.max(0, Math.floor(+v) || 0)));
+      Store.set("kb_ach", JSON.stringify(ach)); Store.set("kb_ach", JSON.stringify(Ach.state()));
+      for (const k of ["kb_wins_m1", "kb_wins_m2"]) Store.set(k, int(o[k]));
+      let a = {}; try { a = JSON.parse(o.kb_auto || "{}") || {}; } catch (e) {}
+      Store.set("kb_auto", JSON.stringify({ l: Math.min(2, Math.max(0, a.l | 0)), s: Math.min(2, Math.max(-2, a.s | 0)) }));
+      for (const k of ["kb_tut_seen", "kb_world_seen"]) if (o[k] === "1") Store.set(k, "1");
+      return true;
+    } catch (e) { return false; }
+  },
+  reset() { for (const k of this.KEYS) try { localStorage.removeItem(k); } catch (e) {} },
+};
+function parentGate() {
+  const a = 12 + Math.floor(Math.random() * 8), b = 6 + Math.floor(Math.random() * 4);
+  showOverlay(`<div class="parents"><h2>Für Erwachsene</h2><p>Wie viel ist ${a} × ${b}?</p>
+    <input id="pgIn" inputmode="numeric" autocomplete="off" maxlength="4" aria-label="Ergebnis"><p id="pgMsg" class="pmsg" aria-live="polite"></p>
+    <button class="big" id="pgOk">Weiter</button><button class="big ghostbtn" id="pgNo">Zurück</button></div>`);
+  const check = () => { if (+$("#pgIn").value === a * b) { Snd.click(); showParents(); } else { $("#pgIn").value = ""; $("#pgMsg").textContent = "Das stimmt nicht."; } };
+  $("#pgOk").onclick = check;
+  $("#pgIn").addEventListener("keydown", e => { if (e.key === "Enter") check(); });
+  $("#pgNo").onclick = () => { Snd.click(); hideOverlay(); };
+}
+function showParents() {
+  showOverlay(`<div class="parents"><h2>Elternbereich</h2>
+    <h3>Datenschutz</h3>
+    <p>Die App hat keine Konten, keine Werbung, keine Käufe und kein Tracking. Spielstand und Einstellungen bleiben auf diesem Gerät. Die App schickt sie an niemanden.</p>
+    <p>Vorgelesen wird nur mit einer Stimme, die auf dem Gerät installiert ist. Beim Laden der App sieht der Webhoster (zurzeit GitHub) technisch bedingt die IP-Adresse, wie bei jeder Webseite. Danach läuft das Spiel auch ohne Internet.</p>
+    <p>Löschen: unten «Alles zurücksetzen» oder die Websitedaten im Browser entfernen.</p>
+    <h3>Vorlesen</h3>
+    <button class="big ghostbtn" id="paVoice"></button>
+    <h3>Spielstand sichern</h3>
+    <p>Browser können Spielstände löschen, wenn die App lange nicht benutzt wird. Mit diesem Code stellst du ihn wieder her.</p>
+    <textarea id="paCode" rows="3" spellcheck="false" autocomplete="off" aria-label="Sicherungscode"></textarea>
+    <p id="paMsg" class="pmsg" aria-live="polite"></p>
+    <button class="big ghostbtn" id="paShow">Code anzeigen</button>
+    <button class="big ghostbtn" id="paLoad">Code einlösen</button>
+    <h3>Mehr</h3>
+    <button class="big ghostbtn" id="paRules">📖 Alle Regeln</button>
+    <button class="big ghostbtn" id="paReset">Alles zurücksetzen</button>
+    <p class="pver">Version ${APP_VERSION}</p>
+    <button class="big" id="paClose">Fertig</button></div>`);
+  const msg = t => { $("#paMsg").textContent = t; };
+  const after = () => { refreshGlossy(); applyProgression(); };
+  const vl = () => { $("#paVoice").textContent = !Voice.available ? "Keine deutsche Stimme auf diesem Gerät" : Voice.on ? "Automatisch vorlesen: an" : "Automatisch vorlesen: aus"; };
+  vl();
+  $("#paVoice").onclick = () => { Voice.on = !Voice.on; vl(); };
+  $("#paShow").onclick = () => { const c = $("#paCode"); c.value = Backup.make(); c.focus(); c.select(); msg("Code kopieren und sicher aufbewahren."); };
+  $("#paLoad").onclick = () => { const ok = Backup.restore($("#paCode").value); msg(ok ? "Spielstand ist wieder da." : "Dieser Code ist ungültig. Es wurde nichts geändert."); if (ok) after(); };
+  $("#paRules").onclick = () => TUT.showPoster();
+  let sure = false;
+  $("#paReset").onclick = () => {
+    if (!sure) { sure = true; $("#paReset").textContent = "Wirklich alles löschen? Nochmal tippen"; return; }
+    Backup.reset(); after(); sure = false; $("#paReset").textContent = "Alles zurücksetzen"; msg("Der Spielstand ist gelöscht.");
+  };
+  $("#paClose").onclick = () => { Snd.click(); hideOverlay(); };
+}
+$("#parentBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); parentGate(); });
 if ($("#learnBtn")) $("#learnBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); TUT.start(); });
 // Erklaervideo als Vollbild abspielen (danach zurueck ins Menue).
 if ($("#videoBtn")) $("#videoBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); playFullscreenVideo("assets/erklaervideo.mp4", () => {}, "assets/erklaervideo_poster.jpg"); });

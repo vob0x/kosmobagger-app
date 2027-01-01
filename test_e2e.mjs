@@ -1,0 +1,151 @@
+// Browser-Test: spielt die App in Chromium durch und prueft die Ablaeufe, die frueher Fehler hatten.
+//   npm i --no-save playwright && npx playwright install chromium && node test_e2e.mjs
+// Optional: CHROME=/pfad/zu/chrome, SHOTS=/ordner (Bildschirmfotos)
+import http from "http"; import fs from "fs"; import path from "path"; import { createRequire } from "module";
+const { chromium } = createRequire(process.env.PW_FROM || import.meta.url)("playwright");
+const ROOT = path.dirname(new URL(import.meta.url).pathname), SHOTS = process.env.SHOTS;
+const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", webp: "image/webp", png: "image/png", jpg: "image/jpeg", mp4: "video/mp4", wav: "audio/wav", woff2: "font/woff2", webmanifest: "application/manifest+json" };
+let swSuffix = "";   // simuliert eine neue App-Version
+const srv = http.createServer((q, r) => {
+  const f = path.join(ROOT, decodeURIComponent(new URL(q.url, "http://x").pathname).replace(/\/$/, "/index.html"));
+  if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  let b = fs.readFileSync(f); if (f.endsWith("sw.js")) b = b + swSuffix;
+  r.writeHead(200, { "Content-Type": TYPES[f.split(".").pop()] || "text/plain", "Cache-Control": "no-store" }); r.end(b);
+}).listen(0);
+const URL0 = `http://localhost:${srv.address().port}/`;
+const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined });
+let fails = 0;
+const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) fails++; };
+const errs = [];
+
+// fast: Pausen kuerzen. Die Geraetestimme wird nachgebildet, gesprochene Saetze landen in window.__said.
+async function open({ w = 390, h = 844, fast = false, seen = true, store = {}, sw = false, slowVideo = false } = {}) {
+  const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, serviceWorkers: sw ? "allow" : "block" });
+  await c.addInitScript(({ fast, seen, store }) => {
+    if (!sessionStorage.getItem("t")) { sessionStorage.setItem("t", "1"); if (seen) { localStorage.setItem("kb_tut_seen", "1"); sessionStorage.setItem("kosmoIntroSeen", "1"); } for (const k in store) localStorage.setItem(k, store[k]); }
+    if (fast) { const o = window.setTimeout; window.setTimeout = (f, t, ...a) => o(f, Math.min(t || 0, 30), ...a); }
+    window.__said = [];
+    Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [{ lang: "de-DE", localService: true, name: "Test" }], addEventListener() {}, cancel() {}, speak(u) { window.__said.push(u.text); } } });
+    window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+  }, { fast, seen, store });
+  const p = await c.newPage(); p.ext = [];
+  p.on("pageerror", e => errs.push(String(e))); p.on("console", m => { if (m.type() === "error") errs.push(m.text()); });
+  p.on("request", r => { if (!r.url().startsWith(URL0) && !r.url().startsWith("data:")) p.ext.push(r.url()); });
+  await p.goto(URL0); await p.waitForTimeout(300); p.shot = n => SHOTS ? p.screenshot({ path: path.join(SHOTS, n + ".png") }) : 0;
+  return p;
+}
+const income = async p => { await p.waitForSelector("#inFuel", { state: "visible", timeout: 20000 }); await p.click("#inFuel"); };
+// Partie bis zum Ergebnis; play=false: das Kind spart immer (verliert)
+async function playOut(p, play) {
+  for (let i = 0; i < 900; i++) {
+    if (await p.$("#againBtn")) return true;
+    const did = await p.evaluate(play => {
+      const vis = e => e && e.getBoundingClientRect().width > 0;
+      const q = s => { const e = document.querySelector(s); return vis(e) ? e : null; };
+      const b = q(".fsskip") || q("#goBtn") || q("#inFuel"); if (b) { b.click(); return 1; }
+      const a = q(".pbuild") || q(".pgain") || q(".pgainb"); if (a && play) { a.click(); return 1; }
+      const c = play && q(".handcard.play .card");
+      if (c && q(".psave")) { const r = c.getBoundingClientRect(), o = { bubbles: true, clientX: r.x + 9, clientY: r.y + 9, pointerId: 1 }; c.dispatchEvent(new PointerEvent("pointerdown", o)); document.dispatchEvent(new PointerEvent("pointerup", o)); return 1; }
+      const s = q(".psave"); if (s) { s.click(); return 1; }
+      return 0;
+    }, play);
+    await p.waitForTimeout(did ? 25 : 40);
+  }
+  return false;
+}
+
+const T = {
+  async "Verlassen waehrend des Aufdeckens"() {
+    const p = await open(); await p.click("#startBtn"); await income(p); await p.waitForSelector(".psave"); await p.click(".psave");
+    await p.waitForTimeout(900); await p.click("#menuBtn"); await p.click("#mbLeave"); await p.waitForTimeout(7500);
+    ok(await p.isVisible("#startBtn") && !(await p.isVisible("#overlay")), "nach dem Verlassen bleibt das Menue frei");
+  },
+  async "Weiterspielen haelt das Spiel an"() {
+    const p = await open(); await p.click("#startBtn"); await income(p); await p.waitForSelector(".psave"); await p.click(".psave");
+    await p.waitForTimeout(900); await p.click("#menuBtn"); await p.waitForTimeout(6500);
+    ok(await p.isVisible("#leaveDlg") && !(await p.isVisible("#inFuel")), "Spiel steht still, solange gefragt wird"); await p.shot("verlassen");
+    await p.click("#mbStay"); await p.waitForSelector("#inFuel", { state: "visible", timeout: 12000 }); ok(true, "danach geht es weiter");
+  },
+  async "Zwei Spieler sehen fremde Karten nicht"() {
+    const p = await open({ fast: true }); await p.click('[data-val="hot"]'); await p.click("#startBtn");
+    const open1 = () => p.$$eval("#meArea .mehand .card:not(.back)", e => e.length);
+    ok(await p.isVisible("#goBtn") && await open1() === 0, "Start mit Weitergabe, keine Karte offen");
+    let leak = 0, pass = 0, last = null;
+    for (let i = 0; i < 260 && !(await p.$("#againBtn")); i++) {
+      // Blick und Tipp im selben Schritt, sonst wechselt die Anzeige dazwischen und die Pruefung irrt sich
+      const st = await p.evaluate(() => { const v = s => { const e = document.querySelector(s); return !!e && e.getBoundingClientRect().width > 0; };
+        const r = { go: v("#goBtn"), who: v("#goBtn") ? document.querySelector("#overlay h2").textContent : null, open: document.querySelectorAll("#meArea .mehand .card:not(.back)").length, name: document.querySelector("#meArea .pname").textContent };
+        for (const s of [".fsskip", "#goBtn", "#inFuel", ".psave"]) { if (v(s)) { document.querySelector(s).click(); r.tap = s; break; } } return r; });
+      if (st.go) { pass++; last = st.who; if (st.open) { leak++; console.log("      Leck:", JSON.stringify(st)); } } else if (st.open && last && !last.startsWith(st.name.trim())) { leak++; console.log("      Leck:", last, JSON.stringify(st)); }
+      await p.waitForTimeout(25);
+      if (pass > 8) break;
+    }
+    ok(pass > 4 && leak === 0, `keine offenen fremden Karten (${pass} Weitergaben, ${leak} Lecks)`);
+  },
+  async "Stumm gilt ueberall und bleibt"() {
+    const p = await open(); await p.click("#muteBtn"); await p.click("#videoBtn"); await p.waitForTimeout(400);
+    ok(await p.$eval(".fsvideo video", v => v.muted), "Film ist stumm"); await p.reload(); await p.waitForTimeout(300);
+    ok(await p.$eval("#muteBtn", e => e.classList.contains("muted")), "nach Neustart noch stumm");
+  },
+  async "Update unterbricht keine Partie"() {
+    const p = await open({ sw: true }); await p.waitForFunction(() => navigator.serviceWorker.controller, null, { timeout: 20000 }); await p.reload(); await p.waitForTimeout(500);
+    await p.evaluate(async () => { const c = await caches.open("zeiterfassung-v3"); await c.put("/fremd", new Response("x")); });
+    await p.click("#startBtn"); await p.evaluate(() => { window.__same = 1; }); swSuffix = "\n// neu";
+    await p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update())); await p.waitForFunction(() => window.kbUpdateWaiting, null, { timeout: 25000 });
+    ok(await p.evaluate(() => window.__same) === 1 && await p.isVisible("#inFuel"), "Partie laeuft weiter");
+    await p.click("#menuBtn"); await Promise.all([p.waitForNavigation(), p.click("#mbLeave")]); ok(await p.evaluate(() => !window.__same), "neue Version im Menue geladen");
+    ok(await p.evaluate(() => caches.has("zeiterfassung-v3")), "Speicher anderer Apps bleibt unberuehrt");
+    await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(600); await p.click("#startBtn"); ok(await p.isVisible("#inFuel"), "ohne Internet spielbar");
+    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v77"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
+  },
+  async "Uebungsrunde: das Kind spielt selbst"() {
+    for (const k of ["tinBat", "tinFuel"]) {
+      const p = await open({ fast: true, seen: false }); await p.click("#introskip", { timeout: 800 }).catch(() => {}); await p.waitForSelector("#tofferYes", { state: "visible" }); if (k === "tinBat") await p.shot("angebot"); await p.click("#tofferYes");
+      await p.click(".coachtap"); await p.click("#" + k); await p.waitForSelector(".coach.guide"); await p.waitForTimeout(400); if (k === "tinBat") await p.shot("ueben1");
+      await p.mouse.click(195, 330); await p.waitForTimeout(150); ok(await p.$("#actionbar .pbtn") === null, "Tipp daneben loest keinen Zug aus");
+      const b = await (await p.$(".mehand .card")).boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(200); if (k === "tinBat") await p.shot("ueben2");
+      await p.click(k === "tinBat" ? ".pturbo" : ".pbuild");
+      for (let i = 0; i < 200 && !(await p.$("#tmenu")); i++) { const t = await p.$(".coachtap"); if (t) await t.click().catch(() => {}); await p.waitForTimeout(40); }
+      ok(!!(await p.$("#tmenu")), `Uebungsrunde gewonnen (${k})`); ok((await p.evaluate(() => window.__said.length)) >= 4, "wird vorgelesen");
+    }
+  },
+  async "Verlieren ist freundlich und bringt etwas"() {
+    const p = await open({ fast: true, store: { kb_cfg: '{"ai":0.97,"target":3}' } }); await p.click("#startBtn"); ok(await playOut(p, false), "Partie zu Ende"); await p.waitForTimeout(200); await p.shot("verloren");
+    const t = await p.innerText("#overlay"); ok(/Gut gespielt/.test(t) && !/🏆/.test(t), "freundlicher Text, kein Pokal"); ok((await p.$$(".giftdots .on")).length === 1, "zaehlt fuer das Geschenk");
+    for (let i = 0; i < 2; i++) { await p.click("#againBtn"); await p.waitForSelector("#againBtn", { state: "detached" }).catch(() => {}); await playOut(p, false); await p.waitForTimeout(150); }
+    await p.shot("geschenk"); ok(!!(await p.$(".giftbox.open")), "3. Partie schenkt eine Glanzkarte");
+    ok(await p.evaluate(() => JSON.parse(localStorage.kb_ach).gifts.length) === 1, "Geschenk gespeichert");
+  },
+  async "Ganze Partien ohne Fehler"() {
+    const a = await open({ fast: true, w: 820, h: 1180, store: { kb_wins_m2: "9", kb_cfg: '{"target":3}' } });
+    await a.click("#setBtn"); await a.shot("einstellungen"); await a.click('[data-val="3"][class=""], [data-opt="modules"] [data-val="3"]'); await a.click("#setClose"); await a.click("#startBtn");
+    await a.shot("welten"); for (let i = 0; i < 3; i++) await a.click("#tn"); await a.click('[data-w="BAU"]'); await a.click('[data-w="TRUCKS"]'); await a.click("#wpGo"); ok(await playOut(a, true), "Partie mit Weltkraeften"); await a.waitForTimeout(150); await a.shot("ergebnis");
+    const b = await open({ fast: true, w: 844, h: 390 }); await b.click("#startBtn"); ok(await playOut(b, true), "Partie im Handy-Querformat"); ok(a.ext.length + b.ext.length === 0, "keine fremden Server");
+  },
+  async "Nichts ragt aus dem Bild"() {
+    for (const [w, h] of [[320, 568], [375, 667], [390, 844], [844, 390], [667, 375], [820, 1180], [1180, 820]]) {
+      const p = await open({ w, h, store: { kb_ach: '{"unlocked":{"first":1}}' } });
+      const out = async sel => p.$$eval(sel, (es, W) => es.filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.left < -1 || r.right > W + 1); }).length, w);
+      const menu = await p.$$eval(".menu-box button", (es, H) => es.filter(e => { const r = e.getBoundingClientRect(); return r.bottom > H + 1 || r.top < 0; }).length, h);
+      await p.click("#achBtn"); await p.waitForTimeout(400); const a = await out(".achcell"); const inBox = await p.evaluate(() => { const b = document.querySelector("#overlay-inner").getBoundingClientRect(); return [...document.querySelectorAll(".achcell")].every(e => e.getBoundingClientRect().right <= b.right); }); if (w === 390) await p.shot("erfolge"); await p.click("#achClose");
+      await p.click("#startBtn"); await income(p); await p.waitForTimeout(1300);
+      const g = await p.$$eval("#meArea .card, #actionbar button, .slot", (es, [W, H]) => es.filter(e => { const r = e.getBoundingClientRect(); return r.left < -6 || r.right > W + 6 || r.top < 0 || r.bottom > H + 12 || r.width < 50; }).length, [w, h]);
+      ok(!menu && !a && inBox && !g, `${w}x${h}: Menue ${menu}, Erfolge ${a}/${inBox}, Spiel ${g}`); await p.context().close();
+    }
+  },
+  async "Elternbereich und Sicherungscode"() {
+    const p = await open({ store: { kb_ach: '{"unlocked":{"first":1},"wins":4,"games":7,"gifts":["KOS-3"]}', kb_wins_m2: "5" } });
+    const enter = async () => { await p.click("#parentBtn"); await p.fill("#pgIn", "1"); await p.click("#pgOk"); ok(!(await p.$("#paCode")), "falsches Ergebnis kommt nicht hinein"); const [a, b] = (await p.innerText(".parents p")).match(/\d+/g).map(Number); await p.fill("#pgIn", String(a * b)); await p.click("#pgOk"); };
+    await enter(); await p.shot("eltern"); await p.click("#paShow"); const code = await p.inputValue("#paCode");
+    await p.click("#paReset"); await p.click("#paReset"); ok(await p.evaluate(() => localStorage.kb_ach === undefined), "zurueckgesetzt");
+    await p.fill("#paCode", "KB1.quatsch"); await p.click("#paLoad"); ok(/ungültig/.test(await p.innerText("#paMsg")), "falscher Code abgelehnt");
+    const evil = "KB1." + Buffer.from(JSON.stringify({ kb_ach: JSON.stringify({ unlocked: { "<img src=x onerror=alert(1)>": 1 }, wins: "<b>", gifts: ["<script>"] }), kb_wins_m2: "<i>x" })).toString("base64");
+    await p.fill("#paCode", evil); await p.click("#paLoad"); ok(!(await p.evaluate(() => JSON.stringify(localStorage))).includes("<"), "manipulierter Code wird bereinigt");
+    await p.fill("#paCode", code); await p.click("#paLoad"); const s = await p.evaluate(() => [JSON.parse(localStorage.kb_ach), localStorage.kb_wins_m2]);
+    ok(s[0].unlocked.first && s[0].wins === 4 && s[0].gifts[0] === "KOS-3" && s[1] === "5", "Spielstand wiederhergestellt");
+  },
+};
+const only = process.argv[2];
+await Promise.all(Object.entries(T).filter(([n]) => !only || n.includes(only)).map(async ([n, f]) => { try { await f(); } catch (e) { ok(false, `${n}: ${String(e.message).split("\n").slice(0, 3).join(" | ")}`); } }));
+const real = errs.filter(e => !/Failed to load resource|ERR_INTERNET/.test(e)); ok(!real.length, "keine Fehler in der Konsole" + (real.length ? ": " + [...new Set(real)].slice(0, 4).join(" || ") : ""));
+await browser.close(); srv.close(); console.log(fails ? `\n${fails} FEHLER` : "\nAlle Browser-Tests bestanden."); process.exit(fails ? 1 : 0);

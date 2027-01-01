@@ -1,7 +1,11 @@
 {
   "name": "kosmobagger-app",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "type": "module",
   "private": true,
-  "description": "KOSMOBAGGER - lokal spielbare Version (Web)"
+  "description": "KOSMOBAGGER - lokal spielbare Version (Web)",
+  "scripts": {
+    "test": "node test_engine.mjs && node test_powers.mjs && node test_audit.mjs && node test_ach.mjs && node test_ui.mjs && node test_ui_world.mjs",
+    "test:e2e": "node test_e2e.mjs"
+  }
 }

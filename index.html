@@ -3,7 +3,10 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<!-- Nur eigene Dateien duerfen laden; nichts kann nach aussen senden. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'" />
 <title>KOSMOBAGGER — Das Duell</title>
+<meta name="referrer" content="no-referrer" />
 <meta name="description" content="Maschinen kämpfen um Energiekristalle — Kartenduell gegen den Computer oder zu zweit." />
 <meta name="theme-color" content="#0b1022" />
 <link rel="manifest" href="manifest.webmanifest" />
@@ -22,55 +25,58 @@
     <div class="menu-box">
       <div class="brand">
         <h1>KOSMOBAGGER</h1>
-        <p class="sub">Das Duell — lokal spielbar</p>
+        <p class="sub">Das Duell</p>
       </div>
 
-      <div class="opts">
-        <div class="opt">
-          <label>Gegner</label>
-          <div class="seg" data-opt="mode">
-            <button data-val="ai" class="on">Gegen Computer</button>
-            <button data-val="hot">2 Spieler</button>
-          </div>
-        </div>
+      <div class="seg modeseg" data-opt="mode">
+        <button data-val="ai" class="on"><svg viewBox="0 0 96 58" aria-hidden="true"><circle cx="26" cy="24" r="11" fill="#ffd9b0" stroke="#20160a" stroke-width="2.5"/><path d="M15 21c0-14 22-14 22 0-6-5-16-5-22 0z" fill="#8a5a2b" stroke="#20160a" stroke-width="2.5"/><circle cx="22" cy="25" r="1.7" fill="#20160a"/><circle cx="30" cy="25" r="1.7" fill="#20160a"/><path d="M22 29.5q4 3.5 8 0" fill="none" stroke="#20160a" stroke-width="2" stroke-linecap="round"/><path d="M12 54c0-22 28-22 28 0z" fill="#3b6fd6" stroke="#20160a" stroke-width="2.5"/><path d="M70 12V6" stroke="#20160a" stroke-width="2.5"/><circle cx="70" cy="5" r="3" fill="#ff5a5a" stroke="#20160a" stroke-width="2"/><rect x="57" y="12" width="26" height="22" rx="6" fill="#9fe0b4" stroke="#20160a" stroke-width="2.5"/><circle cx="65" cy="22" r="3.2" fill="#fff" stroke="#20160a" stroke-width="2"/><circle cx="75" cy="22" r="3.2" fill="#fff" stroke="#20160a" stroke-width="2"/><path d="M65 29h10" stroke="#20160a" stroke-width="2" stroke-linecap="round"/><path d="M56 54V43q0-5 5-5h18q5 0 5 5v11z" fill="#37a85a" stroke="#20160a" stroke-width="2.5"/></svg><span>Allein</span></button>
+        <button data-val="hot"><svg viewBox="0 0 96 58" aria-hidden="true"><circle cx="26" cy="24" r="11" fill="#ffd9b0" stroke="#20160a" stroke-width="2.5"/><path d="M15 21c0-14 22-14 22 0-6-5-16-5-22 0z" fill="#8a5a2b" stroke="#20160a" stroke-width="2.5"/><circle cx="22" cy="25" r="1.7" fill="#20160a"/><circle cx="30" cy="25" r="1.7" fill="#20160a"/><path d="M22 29.5q4 3.5 8 0" fill="none" stroke="#20160a" stroke-width="2" stroke-linecap="round"/><path d="M12 54c0-22 28-22 28 0z" fill="#3b6fd6" stroke="#20160a" stroke-width="2.5"/><circle cx="70" cy="24" r="11" fill="#ffd9b0" stroke="#20160a" stroke-width="2.5"/><path d="M59 21c0-14 22-14 22 0-6-5-16-5-22 0z" fill="#d9822b" stroke="#20160a" stroke-width="2.5"/><circle cx="66" cy="25" r="1.7" fill="#20160a"/><circle cx="74" cy="25" r="1.7" fill="#20160a"/><path d="M66 29.5q4 3.5 8 0" fill="none" stroke="#20160a" stroke-width="2" stroke-linecap="round"/><path d="M56 54c0-22 28-22 28 0z" fill="#d33b34" stroke="#20160a" stroke-width="2.5"/></svg><span>Zu zweit</span></button>
+      </div>
 
+      <button id="startBtn" class="big"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l15-8.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Spielen</span></button>
+
+      <div class="subbtns">
+        <button id="learnBtn" class="big ghostbtn"><i>🎓</i>Üben</button>
+        <button id="videoBtn" class="big ghostbtn"><i>🎬</i>Film</button>
+        <button id="achBtn" class="big ghostbtn"><i>🏅</i>Erfolge</button>
+        <button id="glossyBtn" class="big ghostbtn"><i>✨</i>Karten</button>
+      </div>
+      <div class="footbtns">
+        <button id="setBtn">⚙️ Einstellungen</button>
+        <button id="parentBtn">Für Eltern</button>
+      </div>
+    </div>
+
+    <!-- Einstellungen: fuer den Alltag nicht noetig, darum nicht auf dem Startbildschirm -->
+    <div id="settings" class="modal hidden">
+      <div class="modal-box">
+        <h2>Einstellungen</h2>
         <div class="opt">
-          <label>Kristalle zum Sieg</label>
+          <label>Wie lange?</label>
           <div class="seg" data-opt="target">
-            <button data-val="3">3 (kurz)</button>
-            <button data-val="5" class="on">5 (normal)</button>
+            <button data-val="3">Kurz<small>3 Kristalle</small></button>
+            <button data-val="5" class="on">Normal<small>5 Kristalle</small></button>
           </div>
         </div>
-
         <div class="opt" id="opt-ai">
-          <label>Stärke des Computers</label>
-          <div class="seg" data-opt="ai">
+          <label>Wie stark ist der Computer?</label>
+          <div class="seg aiseg" data-opt="ai">
+            <button data-val="auto" class="on">Wächst mit</button>
             <button data-val="0.6">Leicht</button>
-            <button data-val="0.85" class="on">Mittel</button>
+            <button data-val="0.85">Mittel</button>
             <button data-val="0.97">Stark</button>
           </div>
         </div>
-
         <div class="opt" id="opt-mod">
-          <label>Module</label>
+          <label>Welche Spielart?</label>
           <div class="seg segwrap" data-opt="modules">
-            <button data-val="1">Modul 1 (Treibstoff)</button>
-            <button data-val="2" class="on">Modul 2 (+ Batterien)</button>
-            <button data-val="3">Modul 3 (+ Weltkräfte)</button>
+            <button data-val="1">Nur Treibstoff</button>
+            <button data-val="2" class="on">Mit Batterien</button>
+            <button data-val="3">Mit Weltkräften</button>
           </div>
         </div>
+        <button id="setClose" class="big">Fertig</button>
       </div>
-
-      <div class="actions">
-        <button id="startBtn" class="big">Spiel starten</button>
-        <div class="subbtns">
-          <button id="learnBtn" class="big ghostbtn">🎓 Lernen</button>
-          <button id="videoBtn" class="big ghostbtn">🎬 Erklärfilm</button>
-          <button id="achBtn" class="big ghostbtn">🏅 Erfolge</button>
-          <button id="glossyBtn" class="big ghostbtn">✨ Glanzkarten</button>
-        </div>
-      </div>
-      <p class="hint">Grosse Maschine bleibt stehen und kämpft weiter — wer zuerst genug Kristalle sammelt, gewinnt.</p>
     </div>
   </section>
 
@@ -104,27 +110,14 @@
     </div>
 
     <div id="actionbar"></div>
-    <button id="menuBtn" title="Zurück zum Menü" aria-label="Menü"><img class="chromeicon" src="assets/icons/home.png" alt=""></button>
   </section>
 
   <!-- Overlay (Aufdecken / Weitergeben / Sieg / Aktionen) -->
   <div id="overlay" class="hidden"><div id="overlay-inner"></div></div>
+  <button id="menuBtn" title="Zurück zum Menü" aria-label="Menü"><img class="chromeicon" src="assets/icons/home.png" alt=""></button>
 </div>
 
 <script type="module" src="app.js"></script>
-<script>
-  if ("serviceWorker" in navigator) {
-    // Auto-Update: uebernimmt ein neuer Service-Worker, laedt die App EINMAL neu -> immer aktuelle Version.
-    var hadController = !!navigator.serviceWorker.controller, refreshing = false;
-    navigator.serviceWorker.addEventListener("controllerchange", function () {
-      if (refreshing || !hadController) return; refreshing = true; location.reload();
-    });
-    window.addEventListener("load", function () {
-      navigator.serviceWorker.register("sw.js").then(function (reg) {
-        if (reg && reg.update) setInterval(function () { reg.update(); }, 60 * 60 * 1000); // stuendlich auf Updates pruefen
-      }).catch(function () {});
-    });
-  }
-</script>
+<script src="pwa.js"></script>
 </body>
 </html>

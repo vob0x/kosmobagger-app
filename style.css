@@ -926,3 +926,133 @@ body.playing #introwrap{opacity:0}
   #startBtn.big{ margin-top:clamp(4px,1.2vh,12px); }
   .hint{ display:none; }
 }
+
+/* ============================================================
+   v77 — START OHNE LESEN, GROESSERE KNOEPFE, HANDY QUER
+   ============================================================ */
+/* Kopfknoepfe: gross genug fuer Kinderfinger, untereinander statt nebeneinander */
+#menuBtn,#muteBtn{position:absolute;width:52px;height:52px;border-radius:16px;z-index:56;padding:0;
+  right:calc(8px + env(safe-area-inset-right));border:2.5px solid rgba(255,233,194,.35);
+  background:linear-gradient(180deg,#34426e,#212a4c);box-shadow:0 3px 0 rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.14)}
+#muteBtn{top:calc(8px + env(safe-area-inset-top))}
+#menuBtn{display:none;top:calc(8px + env(safe-area-inset-top))}
+body.playing #menuBtn{display:flex}
+body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
+#menuBtn .chromeicon,#muteBtn .chromeicon{width:32px;height:32px}
+#oppArea .pinfo{padding-right:64px}
+
+/* Startbildschirm: zwei Bilder + ein grosser Knopf */
+.modeseg{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:clamp(8px,1.8vh,18px)}
+.modeseg button{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:clamp(8px,1.4vh,14px) 8px;font-size:clamp(15px,2.2vh,20px)}
+.modeseg svg{width:min(100%,clamp(96px,17vh,170px));height:auto;display:block}
+#startBtn.big{display:flex;align-items:center;justify-content:center;gap:12px;min-height:clamp(64px,11vh,96px);font-size:clamp(24px,4vh,36px)}
+#startBtn svg{width:1.25em;height:1.25em;flex:none}
+.subbtns .big{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;font-size:clamp(12px,1.7vh,15px)}
+.subbtns i{font-style:normal;font-size:clamp(24px,3.8vh,34px);line-height:1.15}
+.footbtns{display:flex;justify-content:space-between;gap:10px;margin-top:clamp(8px,1.6vh,16px)}
+.footbtns button{min-height:44px;padding:6px 12px;border:0;border-radius:12px;background:rgba(255,255,255,.07);color:#c9d4ef;font-size:14px;cursor:pointer}
+
+/* Fenster (Einstellungen, Verlassen) */
+.modal{position:fixed;inset:0;z-index:220;display:flex;background:rgba(5,8,18,.78);overflow-y:auto;padding:12px}
+.modal-box{margin:auto;width:min(480px,94vw);text-align:center;padding:22px;border-radius:26px;border:3px solid rgba(255,233,194,.5);
+  background:linear-gradient(180deg,#28345c,#141c34);box-shadow:0 24px 70px rgba(0,0,0,.65)}
+.modal-box h2{margin:0 0 .4em;font-family:'Fredoka',sans-serif;font-size:26px}
+.modal-box p{color:var(--dim);margin:.3em 0 1em}
+.modal-box .opt{text-align:left}
+.modal-box .seg button{min-height:52px}
+.modal-box .seg small{display:block;font-size:12px;font-weight:600;opacity:.8}
+.aiseg{display:grid;grid-template-columns:1fr 1fr}
+
+/* Vorlese-Knopf */
+.saybtn{width:52px;height:52px;border-radius:50%;border:2.5px solid #d6f6ff;background:linear-gradient(180deg,#57b8ee,#2a78c8);color:#fff;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;margin:4px auto 10px;box-shadow:0 4px 0 rgba(0,0,0,.4);flex:none}
+.saybtn svg{width:30px;height:30px}
+.saybtn:active{transform:translateY(3px);box-shadow:none}
+.novoice .saybtn{display:none}
+
+/* Uebungsrunde: das Kind tippt selbst -> nichts verdecken */
+.coach.guide{background:none;pointer-events:none;cursor:default}
+.coach.guide .saybtn{pointer-events:auto}
+.coachbubble{width:max-content;z-index:2}
+.coachtap{font-size:16px;color:#ffe9c2;font-weight:800}
+.coachhand{z-index:3}
+
+/* Turbo/Vollgas: die Gesamtzahl liegt auf der gedruckten Kraftzahl */
+.slot .card .kraftnow{position:absolute;left:7%;top:5%;width:28%;box-sizing:border-box;aspect-ratio:1;border-radius:50%;display:flex;align-items:center;justify-content:center;
+  background:#1f9d4d;color:#fff;border:3px solid #fff;font:700 calc(var(--sloth)*.125)/1 'Fredoka',sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.6);animation:buffpop .35s ease}
+.card .buffbadge,.card .turbobadge{left:37%;font-size:max(15px,calc(var(--sloth)*.06));padding:3px 7px}
+.slotnote{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:44px;color:#dfeaff}
+.slotnote .psvg{width:64px;height:64px}
+.slotnote span{font-size:15px;font-weight:700}
+
+/* Ergebnis: Geschenk-Fortschritt */
+.giftbox{display:inline-flex;align-items:center;gap:12px;margin:6px auto;padding:8px 18px;border-radius:18px;background:rgba(255,224,138,.12);border:2px solid rgba(255,207,63,.45)}
+.giftdots{display:flex;gap:8px}
+.giftdots i{width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.14);border:2px solid rgba(255,255,255,.3)}
+.giftdots i.on{background:var(--gold);border-color:#fff2cf;box-shadow:0 0 10px rgba(255,207,63,.7)}
+.gifticon{font-size:32px;line-height:1}
+.giftbox.open{flex-direction:column}
+.giftbox .glcard{width:110px}
+
+/* Erfolge: Spalten duerfen schmaler als ihr laengstes Wort werden -> nichts mehr abgeschnitten */
+.achgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.achcell{min-width:0}
+.achcell b,.achcell span{overflow-wrap:anywhere;hyphens:auto;-webkit-hyphens:auto}
+@media (max-width:520px){#overlay-inner:has(.achscreen),#overlay-inner:has(.glscreen){padding:18px 14px;width:94vw}.achgrid{gap:7px}.achcell{padding:10px 5px}}
+.glgrid{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:520px){.glgrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Elternbereich */
+.parents{text-align:left;max-width:460px}
+.parents h2{text-align:center}
+.parents h3{margin:1.1em 0 .2em;font-size:16px;color:#ffd98a}
+#overlay-inner .parents p{margin:.3em 0;font-size:14px;line-height:1.45;color:#d2dbf0}
+.parents .big{display:block;max-width:none;margin:10px auto 0;padding:11px;font-size:16px}
+.parents input,.parents textarea{width:100%;padding:12px;border-radius:12px;border:2px solid rgba(255,233,194,.35);background:#0e1730;color:#fff;font-size:18px;user-select:text;-webkit-user-select:text}
+.parents textarea{font:13px/1.35 ui-monospace,monospace;resize:none}
+#overlay-inner .parents .pmsg{min-height:1.4em;color:#ffe08a}
+#overlay-inner .parents .pver{text-align:center;color:var(--dim)}
+
+/* Menue im Handy-Querformat: links Marke und Start, rechts die Auswahl */
+@media (orientation:landscape) and (max-height:640px){
+  .menu-box{grid-template-areas:"brand mode" "start mode" "start sub" "foot sub";grid-template-columns:1fr 1.1fr;align-items:center}
+  #menuHero,#menuLogo{display:none}
+  .brand{align-self:center}
+  .modeseg{grid-area:mode;margin-top:0} #startBtn.big{grid-area:start;margin-top:0} .subbtns{grid-area:sub} .footbtns{grid-area:foot;margin-top:0}
+  .modeseg svg{width:min(100%,clamp(70px,22vh,130px))}
+}
+
+/* SPIEL im Handy-Querformat: Bauplaetze links nebeneinander, Hand und Knoepfe rechts */
+@media (orientation:landscape) and (max-height:520px){
+  :root{--sloth:min(calc(100dvh - 132px),34vw);--cardh:min(calc(100dvh - 218px),20vw)}
+  #table{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.02fr);grid-template-rows:auto minmax(0,1fr);padding-bottom:0}
+  #oppArea{grid-column:1/3} #oppArea .opphand,#sideInfo,.deckpile{display:none}
+  #oppArea .pinfo{padding-right:128px}
+  body.playing #muteBtn{top:calc(8px + env(safe-area-inset-top));right:calc(68px + env(safe-area-inset-right))}
+  #battle{flex-direction:row;gap:12px}
+  .me-slot{flex-direction:column-reverse}
+  #centerMsg{top:auto;bottom:4px;transform:translateX(-50%);font-size:20px;white-space:nowrap;padding:4px 16px;border-radius:999px;background:rgba(8,12,30,.82)}
+  #centerMsg:empty{display:none} #centerMsg.pop{animation:none}
+  #meArea{display:flex;flex-direction:column;justify-content:space-between;border-top:0;border-left:1px solid rgba(120,150,220,.18);padding-top:22px}
+  #actionbar{left:auto;right:0;width:50.5vw;transform:none;bottom:calc(var(--cardh) + 26px);flex-wrap:nowrap;max-width:none}
+  #actionbar .acthint{display:none}
+  .pbtn,.pbtn.pbig-btn{width:84px;min-height:84px;border-radius:20px;padding:6px}
+  .pbtn .psvg,.pbtn .pbig{width:44px;height:44px}
+  .pbtn.pincome{width:120px;min-height:100px} .pbtn.pincome .pbig.xl{width:70px;height:70px}
+  #overlay-inner{padding:12px 24px} #overlay-inner h2{font-size:22px;margin:0 0 .2em} .incstat{margin:2px 0 8px}
+  .incpick-lbl .pcap span{display:none}
+  /* Kampf laeuft hier seitwaerts statt auf und ab */
+  #meSlot .card.fight{animation-name:fightL} #oppSlot .card.fight{animation-name:fightR}
+  #meSlot .card.through{animation-name:thruL} #oppSlot .card.through{animation-name:thruR}
+  @keyframes fightL{0%,100%{transform:none}22%{transform:translateX(10px)}46%,84%{transform:translateX(-26px) scale(1.05)}62%{transform:translateX(-12px)}}
+  @keyframes fightR{0%,100%{transform:none}22%{transform:translateX(-10px)}46%,84%{transform:translateX(26px) scale(1.05)}62%{transform:translateX(12px)}}
+  @keyframes thruL{0%,100%{transform:none}60%,78%{transform:translateX(-150px) scale(1.05)}}
+  @keyframes thruR{0%,100%{transform:none}60%,78%{transform:translateX(150px) scale(1.05)}}
+}
+
+/* Wer im System "Bewegung reduzieren" waehlt, bekommt kein Wackeln, Blitzen und Dauerpulsieren */
+@media (prefers-reduced-motion:reduce){
+  #table{animation:none !important}
+  #flash,#fx,canvas.confetti{display:none}
+  .foil,.slot .card.idle,.slot .card.pending,.slot.buildable,.coachring,.coachhand,.achcell.on .achbig{animation:none}
+}
