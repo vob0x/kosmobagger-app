@@ -7,7 +7,7 @@ export const MACHINES = [
     "kraft": 1,
     "cost": 1,
     "name": "Schaufel-Helfer",
-    "img": "cards/BAU-1_Schaufel-Helfer.png"
+    "img": "cards/BAU-1_Schaufel-Helfer.webp"
   },
   {
     "id": "BAU-2",
@@ -16,7 +16,7 @@ export const MACHINES = [
     "kraft": 2,
     "cost": 1,
     "name": "Mini-Bagger",
-    "img": "cards/BAU-2_Mini-Bagger.png"
+    "img": "cards/BAU-2_Mini-Bagger.webp"
   },
   {
     "id": "BAU-3",
@@ -25,7 +25,7 @@ export const MACHINES = [
     "kraft": 3,
     "cost": 2,
     "name": "Radlader",
-    "img": "cards/BAU-3_Radlader.png"
+    "img": "cards/BAU-3_Radlader.webp"
   },
   {
     "id": "BAU-4",
@@ -34,7 +34,7 @@ export const MACHINES = [
     "kraft": 4,
     "cost": 2,
     "name": "Beton-Mischer",
-    "img": "cards/BAU-4_Beton-Mischer.png"
+    "img": "cards/BAU-4_Beton-Mischer.webp"
   },
   {
     "id": "BAU-5",
@@ -43,7 +43,7 @@ export const MACHINES = [
     "kraft": 5,
     "cost": 3,
     "name": "Turbo-Bagger",
-    "img": "cards/BAU-5_Turbo-Bagger.png"
+    "img": "cards/BAU-5_Turbo-Bagger.webp"
   },
   {
     "id": "BAU-6",
@@ -52,7 +52,7 @@ export const MACHINES = [
     "kraft": 6,
     "cost": 3,
     "name": "Riesen-Kran",
-    "img": "cards/BAU-6_Riesen-Kran.png"
+    "img": "cards/BAU-6_Riesen-Kran.webp"
   },
   {
     "id": "KOS-1",
@@ -61,7 +61,7 @@ export const MACHINES = [
     "kraft": 1,
     "cost": 1,
     "name": "Sternen-Funke",
-    "img": "cards/KOS-1_Sternen-Funke.png"
+    "img": "cards/KOS-1_Sternen-Funke.webp"
   },
   {
     "id": "KOS-2",
@@ -70,7 +70,7 @@ export const MACHINES = [
     "kraft": 2,
     "cost": 1,
     "name": "Raketen-Flitzer",
-    "img": "cards/KOS-2_Raketen-Flitzer.png"
+    "img": "cards/KOS-2_Raketen-Flitzer.webp"
   },
   {
     "id": "KOS-3",
@@ -79,7 +79,7 @@ export const MACHINES = [
     "kraft": 3,
     "cost": 2,
     "name": "Mond-Rover",
-    "img": "cards/KOS-3_Mond-Rover.png"
+    "img": "cards/KOS-3_Mond-Rover.webp"
   },
   {
     "id": "KOS-4",
@@ -88,7 +88,7 @@ export const MACHINES = [
     "kraft": 4,
     "cost": 2,
     "name": "Sternen-Kran",
-    "img": "cards/KOS-4_Sternen-Kran.png"
+    "img": "cards/KOS-4_Sternen-Kran.webp"
   },
   {
     "id": "KOS-5",
@@ -97,7 +97,7 @@ export const MACHINES = [
     "kraft": 5,
     "cost": 3,
     "name": "Planeten-Bohrer",
-    "img": "cards/KOS-5_Planeten-Bohrer.png"
+    "img": "cards/KOS-5_Planeten-Bohrer.webp"
   },
   {
     "id": "KOS-6",
@@ -106,7 +106,7 @@ export const MACHINES = [
     "kraft": 6,
     "cost": 3,
     "name": "Galaxie-Riese",
-    "img": "cards/KOS-6_Galaxie-Riese.png"
+    "img": "cards/KOS-6_Galaxie-Riese.webp"
   },
   {
     "id": "TEC-1",
@@ -115,7 +115,7 @@ export const MACHINES = [
     "kraft": 1,
     "cost": 1,
     "name": "Schrauben-Bot",
-    "img": "cards/TEC-1_Schrauben-Bot.png"
+    "img": "cards/TEC-1_Schrauben-Bot.webp"
   },
   {
     "id": "TEC-2",
@@ -124,7 +124,7 @@ export const MACHINES = [
     "kraft": 2,
     "cost": 1,
     "name": "Helfer-Roboter",
-    "img": "cards/TEC-2_Helfer-Roboter.png"
+    "img": "cards/TEC-2_Helfer-Roboter.webp"
   },
   {
     "id": "TEC-3",
@@ -133,7 +133,7 @@ export const MACHINES = [
     "kraft": 3,
     "cost": 2,
     "name": "Bohr-Roboter",
-    "img": "cards/TEC-3_Bohr-Roboter.png"
+    "img": "cards/TEC-3_Bohr-Roboter.webp"
   },
   {
     "id": "TEC-4",
@@ -142,7 +142,7 @@ export const MACHINES = [
     "kraft": 4,
     "cost": 2,
     "name": "Blitz-Drohne",
-    "img": "cards/TEC-4_Blitz-Drohne.png"
+    "img": "cards/TEC-4_Blitz-Drohne.webp"
   },
   {
     "id": "TEC-5",
@@ -151,7 +151,7 @@ export const MACHINES = [
     "kraft": 5,
     "cost": 3,
     "name": "Mega-Roboter",
-    "img": "cards/TEC-5_Mega-Roboter.png"
+    "img": "cards/TEC-5_Mega-Roboter.webp"
   },
   {
     "id": "TEC-6",
@@ -160,7 +160,7 @@ export const MACHINES = [
     "kraft": 6,
     "cost": 3,
     "name": "Boss-Roboter",
-    "img": "cards/TEC-6_Boss-Roboter.png"
+    "img": "cards/TEC-6_Boss-Roboter.webp"
   },
   {
     "id": "TRK-1",
@@ -169,7 +169,7 @@ export const MACHINES = [
     "kraft": 1,
     "cost": 1,
     "name": "Flink-Lieferwagen",
-    "img": "cards/TRK-1_Flink-Lieferwagen.png"
+    "img": "cards/TRK-1_Flink-Lieferwagen.webp"
   },
   {
     "id": "TRK-2",
@@ -178,7 +178,7 @@ export const MACHINES = [
     "kraft": 2,
     "cost": 1,
     "name": "Flitzer-Truck",
-    "img": "cards/TRK-2_Flitzer-Truck.png"
+    "img": "cards/TRK-2_Flitzer-Truck.webp"
   },
   {
     "id": "TRK-3",
@@ -187,7 +187,7 @@ export const MACHINES = [
     "kraft": 3,
     "cost": 2,
     "name": "Tank-Laster",
-    "img": "cards/TRK-3_Tank-Laster.png"
+    "img": "cards/TRK-3_Tank-Laster.webp"
   },
   {
     "id": "TRK-4",
@@ -196,7 +196,7 @@ export const MACHINES = [
     "kraft": 4,
     "cost": 2,
     "name": "Schwerlast-Truck",
-    "img": "cards/TRK-4_Schwerlast-Truck.png"
+    "img": "cards/TRK-4_Schwerlast-Truck.webp"
   },
   {
     "id": "TRK-5",
@@ -205,7 +205,7 @@ export const MACHINES = [
     "kraft": 6,
     "cost": 3,
     "name": "Monster-Truck",
-    "img": "cards/TRK-5_Monster-Truck.png"
+    "img": "cards/TRK-5_Monster-Truck.webp"
   },
   {
     "id": "TRK-6",
@@ -214,7 +214,7 @@ export const MACHINES = [
     "kraft": 5,
     "cost": 3,
     "name": "Riesen-Schlepper",
-    "img": "cards/TRK-6_Riesen-Schlepper.png"
+    "img": "cards/TRK-6_Riesen-Schlepper.webp"
   }
 ];
 
@@ -224,23 +224,23 @@ export const SPECIALS = [
     "kind": "booster",
     "gives": "fuel",
     "name": "Booster: Kanister",
-    "img": "cards/BOOSTER_FUEL.png"
+    "img": "cards/BOOSTER_FUEL.webp"
   },
   {
     "id": "BOOSTER_BAT",
     "kind": "booster",
     "gives": "bat",
     "name": "Booster: Batterie",
-    "img": "cards/BOOSTER_BAT.png"
+    "img": "cards/BOOSTER_BAT.webp"
   },
   {
     "id": "ABSCHLEPPER",
     "kind": "tow",
     "name": "Abschlepper",
-    "img": "cards/ABSCHLEPPER.png"
+    "img": "cards/ABSCHLEPPER.webp"
   }
 ];
 
-export const CARD_BACK = "cards/RUECKSEITE.png";
+export const CARD_BACK = "cards/RUECKSEITE.webp";
 
 export const WORLD_COLORS = { KOSMOS:'#3b6fd6', BAU:'#e6a81f', TRUCKS:'#d33b34', TECHNIK:'#37a85a' };

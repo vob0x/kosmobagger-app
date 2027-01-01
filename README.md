@@ -43,6 +43,8 @@ Es läuft komplett offline im Browser. Kein Server, kein Konto, keine Internetve
   ```
   node test_engine.mjs      # Balance/Terminierung/Skill der Regel-Engine
   node test_ui.mjs          # UI-Pipeline headless (voller Durchlauf, keine Laufzeitfehler)
+  npm test                  # alle Tests ohne Browser
+  node test_e2e.mjs         # spielt die App im Browser durch (braucht Playwright, siehe Datei)
   ```
 - Die KI stammt aus der Spar-/Konter-Strategie der Playtest-Simulationen (`06_Playtest/`).
 

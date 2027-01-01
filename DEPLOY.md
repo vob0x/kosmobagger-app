@@ -25,8 +25,15 @@ Dieser Ordner ist eine **installierbare, offline-fähige PWA**. Auf GitHub Pages
 Danach läuft alles **offline** (Service-Worker cached App + alle 28 Karten + Icons).
 
 ## Aktualisieren
-Dateien ändern → committen → pushen. Und in **`sw.js`** die `CACHE`-Version hochzählen
-(`kosmobagger-v1` → `-v2`), damit installierte Geräte die neue Fassung laden.
+Dateien ändern → `python3 build_app.py` → `npm test` → committen → pushen. Und in **`sw.js`** die
+`CACHE`-Version hochzählen (`v77` → `v78`, ebenso `APP_VERSION` in `app.js`), damit installierte Geräte die
+neue Fassung laden. Das Präfix `kosmobagger-app-` nicht ändern: Andere Apps unter derselben
+github.io-Adresse teilen sich den Speicher.
+
+Eine neue Version wird erst im Menü geladen, nie mitten in einer Partie.
+
+Kartenbilder liegen als **WebP** in `cards/` (Druckdateien bleiben in `05_Pipeline/out/`). Neue Bilder mit
+Qualität 88 umwandeln und die Namen in `cards.js` und `sw.js` eintragen.
 
 ## Gut zu wissen
 - **Einstieg ist `index.html`** (modulare Fassung, lädt `app.js`/`engine.js`/`cards.js`).
