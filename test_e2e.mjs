@@ -123,7 +123,7 @@ const T = {
   },
   async "Uebungsrunde: das Kind spielt selbst"() {
     for (const k of ["tinBat", "tinFuel"]) {
-      const p = await open({ fast: true, seen: false }); await p.click(".fsskip", { timeout: 800 }).catch(() => {}); await p.waitForSelector("#tofferYes", { state: "visible" }); if (k === "tinBat") await p.shot("angebot"); await p.click("#tofferYes");
+      const p = await open({ fast: true, seen: false }); await p.click(".fsskip"); await p.waitForSelector("#tofferYes", { state: "visible" }); if (k === "tinBat") await p.shot("angebot"); await p.click("#tofferYes");
       await p.click(".coachtap"); await p.click("#" + k); await p.waitForSelector(".coach.guide"); await p.waitForTimeout(400); if (k === "tinBat") await p.shot("ueben1");
       await p.mouse.click(195, 330); await p.waitForTimeout(150); ok(await p.$("#actionbar .pbtn") === null, "Tipp daneben loest keinen Zug aus");
       const b = await (await p.$(".mehand .card")).boundingBox(); await p.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await p.waitForTimeout(200); if (k === "tinBat") await p.shot("ueben2");
