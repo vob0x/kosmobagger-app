@@ -82,6 +82,54 @@ export class Game {
     this.beginRound();
   }
 
+  // --- Spielstand sichern/laden (Android beendet Apps im Hintergrund). Karten nur als [id, uid]:
+  // So stammt alles Angezeigte aus cards.js, nie aus dem gespeicherten Text.
+  save() {
+    const c = x => x ? [x.id, x.uid] : null, o = this.opts;
+    return {
+      opts: { modules: o.modules, target: o.target, deckDoubled: o.deckDoubled, boosters: o.boosters, tows: o.tows,
+        worldPowers: !!o.worldPowers, worlds: o.worlds || null, ai: o.ai, aiLevel: o.aiLevel },
+      round: this.round, phase: this.phase, winner: this.winner,
+      players: this.players.map(p => ({ deck: p.deck.map(c), hand: p.hand.map(c), garage: p.garage.map(c), slot: c(p.slot),
+        fuel: p.fuel, bat: p.bat, crystals: p.crystals, income: p.income, pending: p.pending })),
+    };
+  }
+  // Wirft einen Fehler, wenn der Stand nicht zu den Regeln passt (der Aufrufer verwirft ihn dann).
+  static load(s, names) {
+    const need = (ok, what) => { if (!ok) throw new Error("Spielstand ungueltig: " + what); };
+    const int = (v, lo, hi) => { need(Number.isInteger(v) && v >= lo && v <= hi, "Zahl"); return v; };
+    const o = s.opts, seen = new Set();
+    int(o.modules, 1, 3); int(o.target, 1, 20); int(o.boosters, 0, 20); int(o.tows, 0, 20);
+    need(Array.isArray(o.ai) && o.ai.length === 2 && typeof o.aiLevel === "number", "Optionen");
+    const card = x => {
+      const def = [...MACHINES, ...SPECIALS].find(m => m.id === x[0]); need(def, "Karte");
+      need(!seen.has(int(x[1], 1, Number.MAX_SAFE_INTEGER)), "Karte doppelt"); seen.add(x[1]);
+      return { ...def, uid: x[1] };
+    };
+    const g = new Game({ ...o, names });
+    const want = g.players.map(p => p.deck.length + p.hand.length);   // Kartenzahl dieser Spielart
+    need(s.phase === "act" || s.phase === "gameover", "Phase");
+    need(s.phase === "act" ? s.winner === null : s.winner === 0 || s.winner === 1, "Sieger");
+    need(Array.isArray(s.players) && s.players.length === 2, "Spieler");
+    s.players.forEach((q, i) => {
+      const p = g.players[i];
+      Object.assign(p, { deck: q.deck.map(card), hand: q.hand.map(card), garage: q.garage.map(card), slot: q.slot ? card(q.slot) : null, slotTurbo: false,
+        fuel: int(q.fuel, 0, TANK_MAX), bat: int(q.bat, 0, BAT_MAX), crystals: int(q.crystals, 0, o.target) });
+      need(p.deck.length + p.hand.length + p.garage.length + (p.slot ? 1 : 0) === want[i], "Kartenzahl");
+      need(q.income === null || q.income === "fuel" || q.income === "bat", "Einkommen");
+      p.income = q.income; p.pending = null;
+    });
+    g.round = int(s.round, 1, 1000); g.phase = s.phase; g.winner = s.winner; g.lastEvents = [];
+    s.players.forEach((q, i) => {      // erst jetzt sind beide Seiten da: Zug muss erlaubt sein
+      const a = q.pending; if (!a) return;
+      need(g.legalActions(i).some(l => l.type === a.type && (l.type === "repair" || l.uid === a.uid) && !!l.turbo === !!a.turbo && l.mode === a.mode && l.plusType === a.plusType), "Zug");
+      g.players[i].pending = a;
+    });
+    if (g.phase === "act") need(g.players.every(p => !p.isAI || (p.income && p.pending)), "Computerzug");
+    _uid = Math.max(_uid, ...[...seen].map(u => u + 1));
+    return g;
+  }
+
   opp(i) { return this.players[1 - i]; }
 
   beginRound() {
@@ -176,7 +224,7 @@ export class Game {
       if (a.type === "build") {
         const c = this.handCard(p, a.uid);
         p.hand = p.hand.filter(x => x.uid !== c.uid);
-        p.fuel -= c.cost;
+        p.fuel = Math.max(0, p.fuel - c.cost);   // Erschuetterung kann vorher schon 1 Kanister genommen haben: nie unter 0
         p.slot = c; p.slotTurbo = false;
         if (a.turbo && p.bat > 0) { p.bat--; p.slotTurbo = true; }
         ev.push({ t: "build", i, card: c, turbo: p.slotTurbo });
@@ -347,7 +395,7 @@ export class Game {
     const gk = o.slot ? o.slot.kraft + this._wbuff(o.slot.world) : null;  // stehende Gegnermaschine inkl. Weltkraft-Bonus (Turbo ist nach dem Kampf verbraucht)
     const eff = c => c.kraft + this._wbuff(c.world);        // effektive Kampfkraft der eigenen Baukarte (mit Weltkraft-Bonus)
     const bigInHand = p.hand.filter(c => c.kraft >= 5);
-    const build = (c, turbo) => ({ type: "build", uid: c.uid, turbo: !!(turbo && p.bat > 0) });
+    const build = (c, turbo) => ({ type: "build", uid: c.uid, turbo: !!(turbo && p.bat > 0 && this.opts.modules >= 2) });   // Modul 1 hat keine Batterien, auch nicht fuer den Computer
     const biggest = arr => arr.slice().sort((x, y) => y.kraft - x.kraft || x.cost - y.cost)[0];
     const towAct = acts.find(a => a.type === "tow" && a.mode === "tow");
     const boostAct = acts.find(a => a.type === "booster");

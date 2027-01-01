@@ -2,7 +2,7 @@
 // App-Shell NETWORK-FIRST (online aktuell), Medien CACHE-FIRST (offline). Version bei Release erhoehen.
 // Eigener Name: Unter vob0x.github.io liegen mehrere Apps, die sich den Speicher teilen.
 const PREFIX = "kosmobagger-app-";
-const CACHE = PREFIX + "v80";
+const CACHE = PREFIX + "v81";
 // Nur EIGENE alte Zwischenspeicher loeschen (bis v76 hiessen sie kosmobagger-v##; das Schwester-Repo nutzt kosmobagger-v2).
 const isOld = k => k !== CACHE && (k.startsWith(PREFIX) || /^kosmobagger-v\d{2,}$/.test(k));
 const ASSETS = [
