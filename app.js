@@ -1644,7 +1644,7 @@ const Coach = {
 const WORLD_PANELS = [
   { img: "cards/TRK-5_Monster-Truck.webp", t: "Neu: <b>Weltkräfte</b>! Wähle 2 von 4 Welten. Jede hat eine eigene Kraft." },
   { img: "cards/BAU-5_Turbo-Bagger.webp", t: "<b>Bau</b> und <b>Kosmos</b> nehmen dem Gegner einen Kanister weg." },
-  { img: "cards/TEC-6_Boss-Roboter.webp", t: "<b>Trucks</b> sind um 1 stärker. <b>Technik</b> nimmt dem Gegner nach einem Sieg Kanister und Batterie weg." },
+  { img: "cards/TEC-6_Boss-Roboter.webp", t: "Die <b>Trucks</b> sind um 1 stärker. Die <b>Technik</b> nimmt dem Gegner nach einem Sieg Kanister und Batterie weg." },
 ];
 function showPanels(P, onDone) {
   let i = 0;

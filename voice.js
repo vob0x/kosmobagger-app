@@ -29,7 +29,7 @@ export const VOICE_FILES = {
   "Geschafft! Jetzt kannst du spielen.": "geschafft.mp3",
   "Neu: Weltkräfte! Wähle 2 von 4 Welten. Jede hat eine eigene Kraft.": "weltkraefte-1.mp3",
   "Bau und Kosmos nehmen dem Gegner einen Kanister weg.": "weltkraefte-2.mp3",
-  "Trucks sind um 1 stärker. Technik nimmt dem Gegner nach einem Sieg Kanister und Batterie weg.": "weltkraefte-3.mp3",
+  "Die Trucks sind um 1 stärker. Die Technik nimmt dem Gegner nach einem Sieg Kanister und Batterie weg.": "weltkraefte-3.mp3",
   "Du gewinnst!": "gewinnst.mp3",
   "Spieler 1 gewinnt!": "gewinnt-1.mp3",
   "Spieler 2 gewinnt!": "gewinnt-2.mp3",

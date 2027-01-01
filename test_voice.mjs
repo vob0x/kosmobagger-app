@@ -10,7 +10,8 @@ const app = fs.readFileSync("app.js", "utf8"), sw = fs.readFileSync("sw.js", "ut
 const BIO = Object.fromEntries([...app.matchAll(/^ {2}"([A-Z]{3}-\d)": "(.*)",$/gm)].map(m => [m[1], m[2]]));
 const ZAHL = { eins: 1, einen: 1, einer: 1, zwei: 2, drei: 3, vier: 4, fünf: 5 };
 // gesprochen wird mit ß und Zahlwoertern, angezeigt mit ss und Ziffern
-const norm = t => t.toLowerCase().replace(/ß/g, "ss").replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").map(w => ZAHL[w] ?? w).join(" ");
+// "Bott" ist reine Aussprachehilfe fuer "Bot"
+const norm = t => t.toLowerCase().replace(/ß/g, "ss").replace(/-bott\b/g, "-bot").replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(" ").map(w => ZAHL[w] ?? w).join(" ");
 
 const soll = { ...Object.fromEntries(Object.entries(VOICE_FILES).map(([t, f]) => [f, t])),
   ...Object.fromEntries(MACHINES.map(m => [`bio-${m.id}.mp3`, `${m.name}. ${BIO[m.id]}`])) };
