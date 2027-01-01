@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Buendelt cards.js + engine.js + app.js + style.css + index.html zu EINER
+"""Buendelt cards.js + engine.js + voice.js + app.js + style.css + index.html zu EINER
 selbst-enthaltenen KOSMOBAGGER.html (laeuft per Doppelklick, ohne Server).
 Die ES-Module-Schluesselwoerter (import/export) werden entfernt, damit alles als
 ein klassisches <script> laeuft (file:// erlaubt keine Modul-Imports)."""
@@ -19,11 +19,12 @@ def strip_module(js):
 
 cards = strip_module((HIER / "cards.js").read_text(encoding="utf-8"))
 engine = strip_module((HIER / "engine.js").read_text(encoding="utf-8"))
+voice = strip_module((HIER / "voice.js").read_text(encoding="utf-8"))
 app = strip_module((HIER / "app.js").read_text(encoding="utf-8"))
 css = (HIER / "style.css").read_text(encoding="utf-8")
 html = (HIER / "index.html").read_text(encoding="utf-8")
 
-bundle = "\n\n".join(["// ==== cards ====", cards, "// ==== engine ====", engine, "// ==== app ====", app])
+bundle = "\n\n".join(["// ==== cards ====", cards, "// ==== engine ====", engine, "// ==== voice ====", voice, "// ==== app ====", app])
 
 html = html.replace('<link rel="stylesheet" href="style.css" />', f"<style>\n{css}\n</style>")
 html = html.replace('<script type="module" src="app.js"></script>', f"<script>\n{bundle}\n</script>")

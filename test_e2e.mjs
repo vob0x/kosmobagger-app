@@ -18,14 +18,16 @@ let fails = 0;
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) fails++; };
 const errs = [];
 
-// fast: Pausen kuerzen. Die Geraetestimme wird nachgebildet, gesprochene Saetze landen in window.__said.
+// fast: Pausen kuerzen. window.__said: abgespielte Aufnahmen. window.__ersatz: Saetze, fuer die nur die Geraetestimme blieb (darf es nicht geben).
 async function open({ w = 390, h = 844, fast = false, seen = true, store = {}, sw = false, slowVideo = false } = {}) {
   const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, serviceWorkers: sw ? "allow" : "block" });
   await c.addInitScript(({ fast, seen, store }) => {
     if (!sessionStorage.getItem("t")) { sessionStorage.setItem("t", "1"); if (seen) { localStorage.setItem("kb_tut_seen", "1"); sessionStorage.setItem("kosmoIntroSeen", "1"); } for (const k in store) localStorage.setItem(k, store[k]); }
     if (fast) { const o = window.setTimeout; window.setTimeout = (f, t, ...a) => o(f, Math.min(t || 0, 30), ...a); }
-    window.__said = [];
-    Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [{ lang: "de-DE", localService: true, name: "Test" }], addEventListener() {}, cancel() {}, speak(u) { window.__said.push(u.text); } } });
+    window.__said = []; window.__ersatz = [];
+    const play = HTMLMediaElement.prototype.play;
+    HTMLMediaElement.prototype.play = function () { const m = /assets\/voice\/(.+)$/.exec(this.src); if (m && m[1] !== "still.mp3") window.__said.push(m[1]); return play.call(this); };
+    Object.defineProperty(window, "speechSynthesis", { value: { getVoices: () => [{ lang: "de-DE", localService: true, name: "Test" }], addEventListener() {}, cancel() {}, speak(u) { window.__ersatz.push(u.text); console.error("keine Aufnahme: " + u.text); } } });
     window.SpeechSynthesisUtterance = function (t) { this.text = t; };
   }, { fast, seen, store });
   const p = await c.newPage(); p.ext = [];
@@ -96,7 +98,7 @@ const T = {
     await p.click("#menuBtn"); await Promise.all([p.waitForNavigation(), p.click("#mbLeave")]); ok(await p.evaluate(() => !window.__same), "neue Version im Menue geladen");
     ok(await p.evaluate(() => caches.has("zeiterfassung-v3")), "Speicher anderer Apps bleibt unberuehrt");
     await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(600); await p.click("#startBtn"); ok(await p.isVisible("#inFuel"), "ohne Internet spielbar");
-    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v77"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
+    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v78"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
   },
   async "Uebungsrunde: das Kind spielt selbst"() {
     for (const k of ["tinBat", "tinFuel"]) {
@@ -108,6 +110,18 @@ const T = {
       for (let i = 0; i < 200 && !(await p.$("#tmenu")); i++) { const t = await p.$(".coachtap"); if (t) await t.click().catch(() => {}); await p.waitForTimeout(40); }
       ok(!!(await p.$("#tmenu")), `Uebungsrunde gewonnen (${k})`); ok((await p.evaluate(() => window.__said.length)) >= 4, "wird vorgelesen");
     }
+  },
+  async "Alle Aufnahmen lassen sich abspielen"() {
+    const p = await open();
+    const r = await p.evaluate(async () => {
+      const fs = [...(await (await fetch("sw.js")).text()).matchAll(/assets\/voice\/[\w-]+\.mp3/g)].map(m => m[0]);
+      const d = await Promise.all(fs.map(f => new Promise(res => { const a = new Audio(f); a.onloadedmetadata = () => res([f, a.duration]); a.onerror = () => res([f, 0]); })));
+      return { n: fs.length, bad: d.filter(([f, s]) => !(s > (f.includes("still") ? 0.05 : 0.4) && s < 45)), bios: d.filter(([f, s]) => f.includes("bio-") && s > 12).length };
+    });
+    ok(r.n === 63 && !r.bad.length && r.bios === 24, `${r.n} Dateien, 24 Geschichten ${JSON.stringify(r.bad)}`);
+    await p.click("#glossyBtn"); await p.click('.glcell[data-id="BAU-1"]'); await p.click(".saybtn"); await p.waitForTimeout(900);
+    ok((await p.evaluate(() => window.__said)).join() === "bio-BAU-1.mp3", "Karte liest ihre Geschichte vor"); await p.shot("karte");
+    await p.click("#zoomClose"); await p.waitForTimeout(100);
   },
   async "Verlieren ist freundlich und bringt etwas"() {
     const p = await open({ fast: true, store: { kb_cfg: '{"ai":0.97,"target":3}' } }); await p.click("#startBtn"); ok(await playOut(p, false), "Partie zu Ende"); await p.waitForTimeout(200); await p.shot("verloren");
