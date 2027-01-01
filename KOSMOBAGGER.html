@@ -538,7 +538,7 @@ body.playing #introwrap{opacity:0}
 .pbtn .pbig.xl{width:88px;height:88px}
 .pbtn .pbadge{position:absolute;right:-12px;top:-12px;width:28px;height:28px;line-height:0;
   filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
-.pbtn .pbadge svg{width:28px;height:28px}
+.pbtn .pbadge .pplus{width:28px;height:28px}
 .pbtn .pcost{display:flex;gap:3px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:88px}
 .pbtn .cpip{width:18px;height:18px;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
 /* Farbcodierung je Aktion (Kind lernt die Farbe + Form) */
@@ -556,9 +556,6 @@ body.playing #introwrap{opacity:0}
 /* Chrome-Buttons (Menü/Ton) mit Artwork-Icon */
 .chromeicon{width:22px;height:22px;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));vertical-align:middle}
 #menuBtn,#muteBtn{display:flex;align-items:center;justify-content:center;padding:0}
-#muteBtn.muted img{opacity:.5}
-#muteBtn.muted::after{content:"";position:absolute;left:5px;right:5px;top:50%;height:3px;border-radius:2px;
-  background:#e2564a;transform:translateY(-1px) rotate(-22deg);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
 
 /* Einkommen: extra grosse Auswahlflaechen */
 .incpick{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap}
@@ -961,7 +958,7 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
 /* Startbildschirm: zwei Bilder + ein grosser Knopf */
 .modeseg{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:clamp(8px,1.8vh,18px)}
 .modeseg button{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:clamp(8px,1.4vh,14px) 8px;font-size:clamp(15px,2.2vh,20px)}
-.modeseg svg{width:min(100%,clamp(96px,17vh,170px));height:auto;display:block}
+.modeseg .modepic{width:min(100%,clamp(96px,17vh,170px));height:auto;display:block}
 #startBtn.big{display:flex;align-items:center;justify-content:center;gap:12px;min-height:clamp(64px,11vh,96px);font-size:clamp(24px,4vh,36px)}
 #startBtn svg{width:1.25em;height:1.25em;flex:none}
 .subbtns .big{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;font-size:clamp(12px,1.7vh,15px)}
@@ -981,9 +978,9 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
 .aiseg{display:grid;grid-template-columns:1fr 1fr}
 
 /* Vorlese-Knopf */
-.saybtn{width:52px;height:52px;border-radius:50%;border:2.5px solid #d6f6ff;background:linear-gradient(180deg,#57b8ee,#2a78c8);color:#fff;
+.saybtn{width:52px;height:52px;border-radius:50%;border:2.5px solid #d6f6ff;background:linear-gradient(180deg,#fff3d2,#f0cf86);color:#fff;
   cursor:pointer;display:flex;align-items:center;justify-content:center;margin:4px auto 10px;box-shadow:0 4px 0 rgba(0,0,0,.4);flex:none}
-.saybtn svg{width:30px;height:30px}
+.saybtn .sym{width:36px;height:36px;margin:0}
 .saybtn:active{transform:translateY(3px);box-shadow:none}
 
 /* Uebungsrunde: das Kind tippt selbst -> nichts verdecken */
@@ -1035,7 +1032,7 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
   #menuHero,#menuLogo{display:none}
   .brand{align-self:center}
   .modeseg{grid-area:mode;margin-top:0} #startBtn.big{grid-area:start;margin-top:0} .subbtns{grid-area:sub} .footbtns{grid-area:foot;margin-top:0}
-  .modeseg svg{width:min(100%,clamp(70px,22vh,130px))}
+  .modeseg .modepic{width:min(100%,clamp(70px,22vh,130px))}
 }
 
 /* SPIEL im Handy-Querformat: Bauplaetze links nebeneinander, Hand und Knoepfe rechts */
@@ -1073,6 +1070,25 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
   .foil,.slot .card.idle,.slot .card.pending,.slot.buildable,.coachring,.coachhand,.achcell.on .achbig{animation:none}
 }
 
+/* Gemalte Symbole im Stil der Karten */
+.sym{width:1.45em;height:1.45em;object-fit:contain;vertical-align:-.38em;flex:none;pointer-events:none}
+.pbtn .psvg,.chromeicon,.modepic,.achmedal{object-fit:contain;pointer-events:none}
+.subbtns .sym{width:clamp(38px,6.2vh,60px);height:clamp(38px,6.2vh,60px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.footbtns button{display:inline-flex;align-items:center;gap:6px}
+.footbtns .sym{width:26px;height:26px}
+.pass-emoji .sym{width:112px;height:112px}
+.coachhand .sym{width:52px;height:52px}
+.gifticon .sym{width:46px;height:46px}
+.winbanner .winsym{width:1.7em;height:1.7em;vertical-align:-.5em}
+.wingems img{width:34px;height:34px;object-fit:contain;margin:0 3px}
+/* Die Bilder haben rundum etwas Luft, darum groesser als die alten flachen Zeichen */
+.pbtn .psvg{width:68px;height:68px}
+.pbtn.pbig-btn .psvg{width:62px;height:62px}
+#menuBtn .chromeicon,#muteBtn .chromeicon{width:42px;height:42px}
+.achcell .achbig .achmedal{width:clamp(66px,10vh,88px);height:clamp(66px,10vh,88px)}
+@media (min-width:700px) and (min-height:700px){.pbtn .psvg{width:88px;height:88px}}
+@media (max-height:520px){.pbtn .psvg,.pbtn.pbig-btn .psvg{width:54px;height:54px}.achcell .achbig .achmedal{width:54px;height:54px}}
+
 </style>
 </head>
 <body>
@@ -1086,21 +1102,21 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
       </div>
 
       <div class="seg modeseg" data-opt="mode">
-        <button data-val="ai" class="on"><svg viewBox="0 0 96 58" aria-hidden="true"><circle cx="26" cy="24" r="11" fill="#ffd9b0" stroke="#20160a" stroke-width="2.5"/><path d="M15 21c0-14 22-14 22 0-6-5-16-5-22 0z" fill="#8a5a2b" stroke="#20160a" stroke-width="2.5"/><circle cx="22" cy="25" r="1.7" fill="#20160a"/><circle cx="30" cy="25" r="1.7" fill="#20160a"/><path d="M22 29.5q4 3.5 8 0" fill="none" stroke="#20160a" stroke-width="2" stroke-linecap="round"/><path d="M12 54c0-22 28-22 28 0z" fill="#3b6fd6" stroke="#20160a" stroke-width="2.5"/><path d="M70 12V6" stroke="#20160a" stroke-width="2.5"/><circle cx="70" cy="5" r="3" fill="#ff5a5a" stroke="#20160a" stroke-width="2"/><rect x="57" y="12" width="26" height="22" rx="6" fill="#9fe0b4" stroke="#20160a" stroke-width="2.5"/><circle cx="65" cy="22" r="3.2" fill="#fff" stroke="#20160a" stroke-width="2"/><circle cx="75" cy="22" r="3.2" fill="#fff" stroke="#20160a" stroke-width="2"/><path d="M65 29h10" stroke="#20160a" stroke-width="2" stroke-linecap="round"/><path d="M56 54V43q0-5 5-5h18q5 0 5 5v11z" fill="#37a85a" stroke="#20160a" stroke-width="2.5"/></svg><span>Allein</span></button>
-        <button data-val="hot"><svg viewBox="0 0 96 58" aria-hidden="true"><circle cx="26" cy="24" r="11" fill="#ffd9b0" stroke="#20160a" stroke-width="2.5"/><path d="M15 21c0-14 22-14 22 0-6-5-16-5-22 0z" fill="#8a5a2b" stroke="#20160a" stroke-width="2.5"/><circle cx="22" cy="25" r="1.7" fill="#20160a"/><circle cx="30" cy="25" r="1.7" fill="#20160a"/><path d="M22 29.5q4 3.5 8 0" fill="none" stroke="#20160a" stroke-width="2" stroke-linecap="round"/><path d="M12 54c0-22 28-22 28 0z" fill="#3b6fd6" stroke="#20160a" stroke-width="2.5"/><circle cx="70" cy="24" r="11" fill="#ffd9b0" stroke="#20160a" stroke-width="2.5"/><path d="M59 21c0-14 22-14 22 0-6-5-16-5-22 0z" fill="#d9822b" stroke="#20160a" stroke-width="2.5"/><circle cx="66" cy="25" r="1.7" fill="#20160a"/><circle cx="74" cy="25" r="1.7" fill="#20160a"/><path d="M66 29.5q4 3.5 8 0" fill="none" stroke="#20160a" stroke-width="2" stroke-linecap="round"/><path d="M56 54c0-22 28-22 28 0z" fill="#d33b34" stroke="#20160a" stroke-width="2.5"/></svg><span>Zu zweit</span></button>
+        <button data-val="ai" class="on"><img class="modepic" src="assets/symbole/allein.webp" alt=""><span>Allein</span></button>
+        <button data-val="hot"><img class="modepic" src="assets/symbole/zuzweit.webp" alt=""><span>Zu zweit</span></button>
       </div>
 
       <button id="startBtn" class="big"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3.5v17l15-8.5z" fill="currentColor" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Spielen</span></button>
 
       <div class="subbtns">
-        <button id="learnBtn" class="big ghostbtn"><i>🎓</i>Üben</button>
-        <button id="videoBtn" class="big ghostbtn"><i>🎬</i>Film</button>
-        <button id="achBtn" class="big ghostbtn"><i>🏅</i>Erfolge</button>
-        <button id="glossyBtn" class="big ghostbtn"><i>✨</i>Karten</button>
+        <button id="learnBtn" class="big ghostbtn"><img class="sym" src="assets/symbole/ueben.webp" alt="">Üben</button>
+        <button id="videoBtn" class="big ghostbtn"><img class="sym" src="assets/symbole/film.webp" alt="">Film</button>
+        <button id="achBtn" class="big ghostbtn"><img class="sym" src="assets/symbole/pokal.webp" alt="">Erfolge</button>
+        <button id="glossyBtn" class="big ghostbtn"><img class="sym" src="assets/symbole/karten.webp" alt="">Karten</button>
       </div>
       <div class="footbtns">
-        <button id="setBtn">⚙️ Einstellungen</button>
-        <button id="parentBtn">Für Eltern</button>
+        <button id="setBtn"><img class="sym" src="assets/symbole/zahnrad.webp" alt="">Einstellungen</button>
+        <button id="parentBtn"><img class="sym" src="assets/symbole/eltern.webp" alt="">Für Eltern</button>
       </div>
     </div>
 
@@ -1142,8 +1158,8 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
     <div id="oppArea" class="side opp">
       <div class="pinfo">
         <span class="pname"></span>
-        <span class="res tank" title="Tank">⛽ <b class="fuel">0</b></span>
-        <span class="res batt" title="Batterien">🔋 <b class="bat">0</b></span>
+        <span class="res tank" title="Tank"><img class="rimg" src="assets/kanister.png" alt=""> <b class="fuel">0</b></span>
+        <span class="res batt" title="Batterien"><img class="rimg" src="assets/batterie.png" alt=""> <b class="bat">0</b></span>
         <span class="crystals"></span>
       </div>
       <div class="handrow opphand"></div>
@@ -1159,8 +1175,8 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
     <div id="meArea" class="side me">
       <div class="pinfo">
         <span class="pname"></span>
-        <span class="res tank">⛽ <b class="fuel">0</b><i class="pips fuelpips"></i></span>
-        <span class="res batt">🔋 <b class="bat">0</b><i class="pips batpips"></i></span>
+        <span class="res tank"><img class="rimg" src="assets/kanister.png" alt=""> <b class="fuel">0</b><i class="pips fuelpips"></i></span>
+        <span class="res batt"><img class="rimg" src="assets/batterie.png" alt=""> <b class="bat">0</b><i class="pips batpips"></i></span>
         <span class="crystals"></span>
       </div>
       <div class="handrow mehand"></div>
@@ -1171,7 +1187,7 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
 
   <!-- Overlay (Aufdecken / Weitergeben / Sieg / Aktionen) -->
   <div id="overlay" class="hidden"><div id="overlay-inner"></div></div>
-  <button id="menuBtn" title="Zurück zum Menü" aria-label="Menü"><img class="chromeicon" src="assets/icons/home.png" alt=""></button>
+  <button id="menuBtn" title="Zurück zum Menü" aria-label="Menü"><img class="chromeicon" src="assets/symbole/haus.webp" alt=""></button>
 </div>
 
 <script>
@@ -2040,7 +2056,9 @@ const Voice = (() => {
 })();
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 // Lautsprecher-Knopf: liest den Text (nochmal) vor.
-const sayBtn = text => `<button type="button" class="saybtn" data-say="${esc(text)}" aria-label="Vorlesen"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9v6h4l5 4V5L8 9z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></button>`;
+// Gemalte Symbole im Stil der Karten (assets/symbole), alle transparent und quadratisch.
+const sym = (name, cls = "sym") => `<img class="${cls}" src="assets/symbole/${name}.webp" alt="" draggable="false">`;
+const sayBtn = text => `<button type="button" class="saybtn" data-say="${esc(text)}" aria-label="Vorlesen">${sym("ton")}</button>`;
 if (document.addEventListener) document.addEventListener("click", e => {
   const b = e.target && e.target.closest && e.target.closest(".saybtn"); if (!b || !b.dataset || !b.dataset.say) return;
   e.stopPropagation(); e.preventDefault(); Voice.say(b.dataset.say, true);
@@ -2272,28 +2290,28 @@ const aiLevelNow = () => cfg.ai === "auto" ? Auto.level() : cfg.ai;
 // ---------- Erfolge / Sticker (im Geraet gespeichert) ----------
 // Kindgerechte Belohnungen. Nur Spiele gegen den Computer zaehlen. Speicherung: localStorage (mit Fallback).
 const ACHS = [
-  { id: "first",    emoji: "🏆", name: "Erster Sieg",      desc: "Gewinne dein erstes Spiel." },
-  { id: "streak3",  emoji: "🔥", name: "Drei in Folge",    desc: "Gewinne 3 Spiele hintereinander." },
-  { id: "streak5",  emoji: "⚡", name: "Fünf in Folge",    desc: "Gewinne 5 Spiele hintereinander." },
-  { id: "comeback", emoji: "💪", name: "Comeback",         desc: "Gewinne, obwohl der Gegner fast am Ziel war." },
-  { id: "shutout",  emoji: "🛡️", name: "Blütenweiss",       desc: "Gewinne, ohne dass der Gegner einen Kristall holt." },
-  { id: "fast",     emoji: "🚀", name: "Blitzsieg",        desc: "Gewinne besonders schnell." },
-  { id: "boss",     emoji: "👾", name: "Boss besiegt",     desc: "Gewinne gegen den starken Computer." },
-  { id: "worlds",   emoji: "🌍", name: "Weltenherrscher",  desc: "Gewinne ein Spiel mit Weltkräften." },
-  { id: "veteran",  emoji: "🎖️", name: "Stammspieler",     desc: "Spiele 10 Partien." },
-  { id: "streak10", emoji: "🌟", name: "Zehn in Folge",    desc: "Gewinne 10 Spiele hintereinander." },
-  { id: "master",   emoji: "👑", name: "Grossmeister",     desc: "Gewinne insgesamt 25 Spiele." },
-  { id: "marathon", emoji: "⏱️", name: "Ausdauer",         desc: "Gewinne ein besonders langes Spiel." },
-  { id: "bossflaw", emoji: "🥇", name: "Makellos gegen Boss", desc: "Schlage den starken Computer ohne Gegenkristall." },
-  { id: "worlds5",  emoji: "🪐", name: "Welten-Kenner",    desc: "Gewinne 5 Spiele mit Weltkräften." },
-  { id: "worldsflaw", emoji: "🌟", name: "Weltmeister",     desc: "Gewinne mit Weltkräften, ohne dass der Gegner einen Kristall holt." },
-  { id: "underdog", emoji: "🐺", name: "Underdog",          desc: "Schlage den starken Computer nach einem Rückstand." },
+  { id: "first",    name: "Erster Sieg",      desc: "Gewinne dein erstes Spiel." },
+  { id: "streak3",  name: "Drei in Folge",    desc: "Gewinne 3 Spiele hintereinander." },
+  { id: "streak5",  name: "Fünf in Folge",    desc: "Gewinne 5 Spiele hintereinander." },
+  { id: "comeback", name: "Comeback",         desc: "Gewinne, obwohl der Gegner fast am Ziel war." },
+  { id: "shutout",  name: "Blütenweiss",       desc: "Gewinne, ohne dass der Gegner einen Kristall holt." },
+  { id: "fast",     name: "Blitzsieg",        desc: "Gewinne besonders schnell." },
+  { id: "boss",     name: "Boss besiegt",     desc: "Gewinne gegen den starken Computer." },
+  { id: "worlds",   name: "Weltenherrscher",  desc: "Gewinne ein Spiel mit Weltkräften." },
+  { id: "veteran",  name: "Stammspieler",     desc: "Spiele 10 Partien." },
+  { id: "streak10", name: "Zehn in Folge",    desc: "Gewinne 10 Spiele hintereinander." },
+  { id: "master",   name: "Grossmeister",     desc: "Gewinne insgesamt 25 Spiele." },
+  { id: "marathon", name: "Ausdauer",         desc: "Gewinne ein besonders langes Spiel." },
+  { id: "bossflaw", name: "Makellos gegen Boss", desc: "Schlage den starken Computer ohne Gegenkristall." },
+  { id: "worlds5",  name: "Welten-Kenner",    desc: "Gewinne 5 Spiele mit Weltkräften." },
+  { id: "worldsflaw", name: "Weltmeister",     desc: "Gewinne mit Weltkräften, ohne dass der Gegner einen Kristall holt." },
+  { id: "underdog", name: "Underdog",          desc: "Schlage den starken Computer nach einem Rückstand." },
   // --- Exklusiv (besonders selten, edlerer Rahmen) ---
-  { id: "speedrun", emoji: "🏁", name: "Perfekter Lauf",    desc: "Gewinne fast ohne Zeitverlust — kaum mehr Runden als Kristalle.", elite: true },
-  { id: "legend",   emoji: "💎", name: "Legende",           desc: "Gewinne insgesamt 50 Spiele.", elite: true },
-  { id: "streak20", emoji: "🌠", name: "Zwanzig in Folge",  desc: "Gewinne 20 Spiele hintereinander.", elite: true },
-  { id: "centurion", emoji: "🏛️", name: "Hundert Duelle",   desc: "Spiele 100 Partien.", elite: true },
-  { id: "perfect",  emoji: "✨", name: "Makelloser Blitz",  desc: "Gewinne blitzschnell UND ohne einen Gegenkristall.", elite: true },
+  { id: "speedrun", name: "Perfekter Lauf",    desc: "Gewinne fast ohne Zeitverlust — kaum mehr Runden als Kristalle.", elite: true },
+  { id: "legend",   name: "Legende",           desc: "Gewinne insgesamt 50 Spiele.", elite: true },
+  { id: "streak20", name: "Zwanzig in Folge",  desc: "Gewinne 20 Spiele hintereinander.", elite: true },
+  { id: "centurion", name: "Hundert Duelle",   desc: "Spiele 100 Partien.", elite: true },
+  { id: "perfect",  name: "Makelloser Blitz",  desc: "Gewinne blitzschnell UND ohne einen Gegenkristall.", elite: true },
 ];
 const GIFT_EVERY = 3;   // jede 3. Partie schenkt eine Glanzkarte, egal ob gewonnen oder verloren
 const Ach = (() => {
@@ -2360,61 +2378,17 @@ const Ach = (() => {
     },
   };
 })();
-// Erfolgs-Medaillen als echte Vektor-Grafik (SVG) — pro Erfolg eigene Farbe + Symbol, gesperrt = graue Medaille mit Schloss.
-const ACH_ART = {
-  first:    { core: ["#ffe680", "#f5a81c"], glyph: '<path d="M35 30h30v7c0 12-7 18-15 18s-15-6-15-18z" fill="#fff"/><path d="M35 33c-8 0-11 4-11 9s4 8 10 8" fill="none" stroke="#fff" stroke-width="3.5"/><path d="M65 33c8 0 11 4 11 9s-4 8-10 8" fill="none" stroke="#fff" stroke-width="3.5"/><rect x="46" y="54" width="8" height="9" fill="#fff"/><rect x="37" y="62" width="26" height="6" rx="3" fill="#fff"/>' },
-  streak3:  { core: ["#ffd27a", "#ef6c1a"], glyph: '<path d="M50 26c9 10 7 17 4 22 5-1 6-7 5-11 5 6 6 14 1 21-4 6-10 8-10 8s-16-3-16-19c0-8 6-13 6-13 0 5 3 7 5 6 3-2 3-9-1-15 2 0 5 3 6 8 2-4 0-9-1-13z" fill="#fff"/>' },
-  streak5:  { core: ["#ff9d5c", "#d63a1e"], glyph: '<g fill="#fff"><path d="M50 24c7 9 5 15 3 19 5-2 6-7 5-11 5 6 5 14 0 20 6-2 8-9 8-9 3 5 3 12-2 17-4 5-17 8-17 8s-15-4-15-18c0-7 5-11 5-11 0 4 3 5 4 4 2-2 2-8-1-13 2 0 4 2 5 6 2-3 1-8-2-12 3 0 6 3 7 6 1-3 0-8-3-10z"/></g>' },
-  comeback: { core: ["#a6e88a", "#2f9e46"], glyph: '<path d="M50 26l19 21H57v17H43V47H31z" fill="#fff"/>' },
-  shutout:  { core: ["#8fe3e0", "#1f8f9c"], glyph: '<path d="M50 26l18 7v15c0 15-18 24-18 24s-18-9-18-24V33z" fill="#fff"/><path d="M42 47l6 6 12-13" fill="none" stroke="#1f8f9c" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>' },
-  fast:     { core: ["#9cc3ff", "#3667d6"], glyph: '<path d="M50 24c9 7 12 18 12 27l-4 8H42l-4-8c0-9 3-20 12-27z" fill="#fff"/><circle cx="50" cy="42" r="5" fill="#3667d6"/><path d="M40 60l-6 12 10-5zM60 60l6 12-10-5z" fill="#fff"/>' },
-  boss:     { core: ["#d8a6ff", "#7b3fd6"], glyph: '<path d="M30 42l7 8 6-16 7 14 7-14 6 16 7-8-4 22H34z" fill="#fff"/><rect x="34" y="62" width="32" height="7" rx="2" fill="#fff"/>' },
-  worlds:   { core: ["#a9b6ff", "#4b52c8"], glyph: '<circle cx="50" cy="47" r="15" fill="#fff"/><ellipse cx="50" cy="47" rx="24" ry="8" fill="none" stroke="#fff" stroke-width="3.5" transform="rotate(-20 50 47)"/><path d="M40 44c4 3 16 3 20 0M42 52c4-2 12-2 16 0" stroke="#4b52c8" stroke-width="2.5" fill="none"/>' },
-  veteran:  { core: ["#ffd9a0", "#c8822e"], glyph: '<path d="M50 26l6 15 16 1-12 10 4 16-14-9-14 9 4-16-12-10 16-1z" fill="#fff"/>' },
-  streak10: { core: ["#ffcf6a", "#e8471a"], glyph: '<path d="M50 22l7 18 18 7-18 7-7 18-7-18-18-7 18-7z" fill="#fff"/><circle cx="50" cy="47" r="5" fill="#e8471a"/>' },
-  master:   { core: ["#ffe680", "#dca000"], glyph: '<path d="M26 60l-4-24 15 11 13-17 13 17 15-11-4 24z" fill="#fff"/><rect x="26" y="62" width="48" height="7" rx="2" fill="#fff"/>' },
-  marathon: { core: ["#a6e88a", "#2f9e46"], glyph: '<circle cx="50" cy="52" r="19" fill="none" stroke="#fff" stroke-width="5"/><path d="M50 52V38" stroke="#fff" stroke-width="5" stroke-linecap="round"/><path d="M50 52l10 6" stroke="#fff" stroke-width="4" stroke-linecap="round"/><rect x="43" y="22" width="14" height="7" rx="3" fill="#fff"/>' },
-  bossflaw: { core: ["#d8a6ff", "#6a2fc0"], glyph: '<path d="M50 26l18 7v14c0 15-18 24-18 24s-18-9-18-24V33z" fill="#fff"/><path d="M50 40l3 7 8 1-6 5 2 8-7-4-7 4 2-8-6-5 8-1z" fill="#6a2fc0"/>' },
-  worlds5:  { core: ["#a9b6ff", "#3f46c0"], glyph: '<circle cx="50" cy="49" r="14" fill="#fff"/><ellipse cx="50" cy="49" rx="26" ry="9" fill="none" stroke="#fff" stroke-width="3.5" transform="rotate(-18 50 49)"/><circle cx="73" cy="35" r="3.5" fill="#fff"/>' },
-  worldsflaw: { core: ["#9fd8ff", "#2f6ad6"], glyph: '<path d="M50 24l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z" fill="#fff"/><circle cx="50" cy="46" r="6" fill="#2f6ad6"/>' },
-  underdog: { core: ["#c9d2e6", "#5a6478"], glyph: '<circle cx="50" cy="57" r="11" fill="#fff"/><circle cx="37" cy="45" r="5" fill="#fff"/><circle cx="50" cy="40" r="5" fill="#fff"/><circle cx="63" cy="45" r="5" fill="#fff"/>' },
-  speedrun: { core: ["#bfe0ff", "#2f6ad6"], glyph: '<path d="M34 26v46" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M39 30h30v22H39z" fill="#fff"/><g fill="#2f6ad6"><rect x="39" y="30" width="7.5" height="5.5"/><rect x="54" y="30" width="7.5" height="5.5"/><rect x="46.5" y="35.5" width="7.5" height="5.5"/><rect x="61.5" y="35.5" width="7.5" height="5.5"/><rect x="39" y="41" width="7.5" height="5.5"/><rect x="54" y="41" width="7.5" height="5.5"/><rect x="46.5" y="46.5" width="7.5" height="5.5"/><rect x="61.5" y="46.5" width="7.5" height="5.5"/></g>' },
-  legend:   { core: ["#eafcff", "#8a5cff"], glyph: '<path d="M32 41h36l-18 30z" fill="#fff"/><path d="M32 41l8-13h20l8 13" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M40 28L50 71 60 28M32 41h36" stroke="#c9b8ff" stroke-width="1.8" fill="none"/>' },
-  streak20: { core: ["#eafcff", "#7a5cff"], glyph: '<path d="M50 22l6 16 16 6-16 6-6 16-6-16-16-6 16-6z" fill="#fff"/><path d="M74 25l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" fill="#fff"/><path d="M24 60l1.6 4 4 1.6-4 1.6-1.6 4-1.6-4-4-1.6 4-1.6z" fill="#fff"/>' },
-  centurion: { core: ["#eafcff", "#6a7cff"], glyph: '<path d="M24 40l26-15 26 15z" fill="#fff"/><rect x="30" y="42" width="6" height="24" fill="#fff"/><rect x="47" y="42" width="6" height="24" fill="#fff"/><rect x="64" y="42" width="6" height="24" fill="#fff"/><rect x="25" y="68" width="50" height="6" rx="1.5" fill="#fff"/>' },
-  perfect:  { core: ["#eafcff", "#3aa0ff"], glyph: '<path d="M50 20l4 22 22 4-22 4-4 22-4-22-22-4 22-4z" fill="#fff"/><path d="M50 35l2.5 12.5L65 50l-12.5 2.5L50 65l-2.5-12.5L35 50l12.5-2.5z" fill="#3aa0ff"/>' },
-};
-function achSVG(id, on) {
-  const a = ACH_ART[id] || { core: ["#ccc", "#999"], glyph: "" };
-  const meta = ACHS.find(x => x.id === id);
-  const elite = on && !!(meta && meta.elite);   // exklusive Erfolge -> Diamant-Rahmen + extra Funkeln
-  const uid = id + (on ? "1" : "0");
-  const ring = on ? (elite ? ["#eafcff", "#8a5cff"] : ["#fff4c4", "#e7a11a"]) : ["#9aa3b8", "#5c6478"];
-  const core = on ? a.core : ["#7c8398", "#565d70"];
-  const inner = on ? a.glyph
-    : '<rect x="37" y="47" width="26" height="19" rx="4" fill="#cdd5e8"/><path d="M42 47v-6a8 8 0 0 1 16 0v6" fill="none" stroke="#cdd5e8" stroke-width="4.5"/><circle cx="50" cy="55" r="3" fill="#4a5570"/><rect x="48.5" y="55" width="3" height="6" rx="1.5" fill="#4a5570"/>';
-  const sparks = on ? (elite
-    ? '<g fill="#fff"><path d="M80 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M22 64l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/><path d="M78 66l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/><path d="M21 30l1.3 3.4 3.4 1.3-3.4 1.3-1.3 3.4-1.3-3.4-3.4-1.3 3.4-1.3z"/></g>'
-    : '<g fill="#fff"><path d="M80 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M22 64l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/></g>') : '';
-  return `<svg viewBox="0 0 100 100" class="achmedal${on ? " on" : ""}" aria-hidden="true">`
-    + `<defs><radialGradient id="c${uid}" cx="38%" cy="30%" r="80%"><stop offset="0" stop-color="${core[0]}"/><stop offset="1" stop-color="${core[1]}"/></radialGradient>`
-    + `<linearGradient id="r${uid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ring[0]}"/><stop offset="1" stop-color="${ring[1]}"/></linearGradient></defs>`
-    + `<circle cx="50" cy="50" r="47" fill="url(#r${uid})"/><circle cx="50" cy="50" r="47" fill="none" stroke="rgba(255,255,255,.5)" stroke-width="1.5"/>`
-    + (elite ? `<circle cx="50" cy="50" r="45" fill="none" stroke="#eafcff" stroke-width="2" opacity=".85"/>` : "")
-    + `<circle cx="50" cy="50" r="34" fill="url(#c${uid})"/><circle cx="50" cy="50" r="34" fill="none" stroke="rgba(0,0,0,.22)" stroke-width="1.5"/>`
-    + inner
-    + `<ellipse cx="42" cy="33" rx="19" ry="11" fill="rgba(255,255,255,.25)"/>`
-    + sparks + `</svg>`;
-}
+// Erfolgs-Medaillen: gemalte Bilder, gesperrt = graue Medaille mit Schloss.
+const achImg = (id, on) => sym(on ? "m-" + id : "m-gesperrt", "achmedal" + (on ? " on" : ""));
 // Erfolge-Uebersicht (Sticker-Sammlung): alle Erfolge, freigeschaltet farbig, sonst als Schloss.
 function showAchievements() {
   const s = Ach.state(), u = s.unlocked || {};
   const cells = Ach.all().map(a => {
     const on = !!u[a.id];
-    return `<div class="achcell${on ? " on" : ""}"><div class="achbig">${achSVG(a.id, on)}</div>`
+    return `<div class="achcell${on ? " on" : ""}"><div class="achbig">${achImg(a.id, on)}</div>`
       + `<b>${a.name}</b><span>${a.desc}</span></div>`;
   }).join("");
-  showOverlay(`<div class="achscreen"><h2>🏅 Erfolge <small>${Ach.count()}/${Ach.all().length}</small></h2>`
+  showOverlay(`<div class="achscreen"><h2>${sym("pokal")} Erfolge <small>${Ach.count()}/${Ach.all().length}</small></h2>`
     + `<div class="achgrid">${cells}</div>`
     + `<button class="big" id="achClose">Zurück</button></div>`);
   const c = $("#achClose"); if (c) c.onclick = () => { Snd.click(); hideOverlay(); };
@@ -2479,7 +2453,7 @@ function showCardZoom(id) {
   const m = machineById(id); if (!m) return;
   const on = glossyIds.has(id);
   const foil = on ? '<div class="foil"></div><div class="foilsheen"></div>' : "";
-  const lock = on ? "" : `<div class="zoomlock">🔒 Freispielen: ${glossyUnlockLabel(id)}</div>`;
+  const lock = on ? "" : `<div class="zoomlock">${sym("schloss")} Freispielen: ${glossyUnlockLabel(id)}</div>`;
   showOverlay(`<div class="zoomscreen">`
     + `<div class="zoomcard${on ? " glossy" : ""}" style="background-image:url('${m.img}')">${foil}</div>`
     + `<h2 class="zoomname">${m.name}</h2>`
@@ -2495,11 +2469,11 @@ function showGlossy() {
     const on = glossyIds.has(m.id);
     return `<div class="glcell${on ? " on" : ""}" data-id="${m.id}">`
       + `<div class="glcard${on ? " glossy" : ""}" style="background-image:url('${m.img}')">${on ? '<div class="foil"></div><div class="foilsheen"></div>' : ""}</div>`
-      + (on ? `<b>${m.name}</b>` : `<span class="gllock">🔒 ${glossyUnlockLabel(m.id)}</span>`)
+      + (on ? `<b>${m.name}</b>` : `<span class="gllock">${sym("schloss")} ${glossyUnlockLabel(m.id)}</span>`)
       + `</div>`;
   }).join("");
-  showOverlay(`<div class="glscreen"><h2>✨ Glanzkarten <small>${have}/${MACHINES.length}</small></h2>`
-    + `<p class="glhint">🎁 Jede 3. Partie schenkt dir eine Glanzkarte. Tippe eine Karte an!</p>`
+  showOverlay(`<div class="glscreen"><h2>${sym("karten")} Glanzkarten <small>${have}/${MACHINES.length}</small></h2>`
+    + `<p class="glhint">${sym("geschenk")} Jede 3. Partie schenkt dir eine Glanzkarte. Tippe eine Karte an!</p>`
     + `<div class="glgrid">${cells}</div><button class="big" id="glClose">Zurück</button></div>`);
   $$("#overlay .glcell").forEach(el => el.addEventListener("click", () => { Snd.click(); showCardZoom(el.dataset.id); }));
   const c = $("#glClose"); if (c) c.onclick = () => { Snd.click(); hideOverlay(); };
@@ -2512,7 +2486,7 @@ function applyProgression() {
   seg.querySelectorAll("button").forEach(b => {
     const m = +b.dataset.val, ok = Prog.unlocked(m);
     if (b.classList) b.classList.toggle("locked", !ok);
-    b.innerHTML = ok ? MOD_LABEL[m] : `🔒 ${MOD_LABEL[m]} <small>${Prog.have(m)}/${Prog.need(m)} Siege</small>`;
+    b.innerHTML = ok ? MOD_LABEL[m] : `${sym("schloss")} ${MOD_LABEL[m]} <small>${Prog.have(m)}/${Prog.need(m)} Siege</small>`;
     if (ok) top = Math.max(top, m);
   });
   const cur = seg.querySelector("button.on");
@@ -2549,9 +2523,9 @@ $("#setClose").addEventListener("click", () => { Snd.click(); $("#settings").cla
 // Stummschalter (dynamisch, unten rechts)
 const muteBtn = document.createElement("button");
 muteBtn.id = "muteBtn"; muteBtn.title = "Ton an/aus"; muteBtn.setAttribute("aria-label", "Ton an/aus");
-muteBtn.innerHTML = `<img class="chromeicon" src="assets/icons/sound.png" alt="">`;
-muteBtn.classList.toggle("muted", Snd.muted);
-muteBtn.addEventListener("click", () => { Snd.resume(); const m = Snd.toggle(); muteBtn.classList.toggle("muted", m); if (m) Voice.stop(); });
+const showMute = m => { muteBtn.innerHTML = sym(m ? "tonaus" : "ton", "chromeicon"); muteBtn.classList.toggle("muted", m); };
+showMute(Snd.muted);
+muteBtn.addEventListener("click", () => { Snd.resume(); const m = Snd.toggle(); showMute(m); if (m) Voice.stop(); });
 $("#app").appendChild(muteBtn);
 FX.start();   // Sternenfeld auch hinter dem Menue
 
@@ -2612,7 +2586,7 @@ let introVid = null;
     v.src = "assets/intro.mp4"; v.autoplay = true; v.muted = Snd.muted; v.playsInline = true; v.preload = "auto";
     if (v.setAttribute) v.setAttribute("playsinline", "");
     const skip = document.createElement("button"); skip.id = "introskip"; skip.textContent = "Überspringen ▸";
-    const snd = document.createElement("div"); snd.id = "introsound"; snd.textContent = "🔊 Antippen für Ton"; if (Snd.muted) snd.classList.add("gone");
+    const snd = document.createElement("div"); snd.id = "introsound"; snd.innerHTML = sym("ton") + " Antippen für Ton"; if (Snd.muted) snd.classList.add("gone");
     sp.appendChild(v); sp.appendChild(skip); sp.appendChild(snd);
     (document.body || document.documentElement).appendChild(sp);
     let done = false;
@@ -2919,13 +2893,13 @@ function summarizeResult(ev) {
   const score = ev.find(e => e.t === "score");
   const clash = ev.find(e => e.t === "clash");
   const towed = ev.find(e => e.t === "towed");
-  if (score) { const nm = game.players[score.i].name; return `${nm} ${nm === "Du" ? "kommst" : "kommt"} durch — +1 ⬦`; }
+  if (score) { const nm = game.players[score.i].name; return `${nm} ${nm === "Du" ? "kommst" : "kommt"} durch — ein Kristall!`; }
   if (clash) {
     if (clash.winner === -1) return `Gleichstand ${clash.ea} : ${clash.eb} — beide in die Garage`;
     const nm = game.players[clash.winner].name;
     return `${nm} ${nm === "Du" ? "gewinnst" : "gewinnt"} den Kampf ${clash.ea} : ${clash.eb}`;
   }
-  if (towed) return "🚛 Maschine abgeschleppt";
+  if (towed) return "Maschine abgeschleppt";
   return "";
 }
 
@@ -2992,9 +2966,9 @@ function renderHand() {
         Snd.click();
         let why;
         if (me.slot) why = "Dein Bauplatz ist besetzt — die Maschine kämpft weiter.";
-        else if (card.kraft && card.cost > me.fuel) why = `Noch ${card.cost - me.fuel} ⛽ sammeln — dann kannst du sie bauen.`;
+        else if (card.kraft && card.cost > me.fuel) why = `Noch ${card.cost - me.fuel} Kanister sammeln — dann kannst du sie bauen.`;
         else why = "Diese Karte geht gerade nicht.";
-        flash(why); Voice.say(why.replace("⛽", "Kanister"));
+        flash(why); Voice.say(why);
       });
     }
     wrap.appendChild(el); row.appendChild(wrap);
@@ -3016,20 +2990,11 @@ function addBtn(label, fn, ghost) {
 }
 
 // Piktogramme im Artwork-Stil (kraeftig, dicke runde Formen) — die Zielgruppe kann noch nicht lesen.
-// LLM-generierte Artwork-Icons (flach, dicke Konturen, wie die Karten) — freigestellt.
 const ICON = {
-  build:  `<img class="psvg" src="assets/icons/build.png" alt="">`,
-  turbo:  `<img class="psvg" src="assets/icons/turbo.png" alt="">`,
-  // Sparschwein mit Kanister: unterscheidet "Sparen" klar von "Kanister nehmen"
-  save:   `<svg class="psvg" viewBox="0 0 64 64" aria-hidden="true"><g stroke="#20160a" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round"><path d="M9 33c-4 0-5-4-3-6" fill="none"/><path d="M18 46v9h8v-6h13v6h8V45z" fill="#e97f9d"/><ellipse cx="31" cy="36" rx="22" ry="16" fill="#ff9db8"/><path d="M39 23l9-7 1 12z" fill="#e97f9d"/><rect x="48" y="31" width="10" height="11" rx="5" fill="#ffc2d2"/><path d="M52 35v3M55 35v3" fill="none"/><path d="M23 22h14" stroke-width="4"/></g><circle cx="43" cy="31" r="2.4" fill="#20160a"/><g stroke="#20160a" stroke-width="2"><rect x="24" y="5" width="12" height="14" rx="2.5" fill="#ffc21f"/><path d="M27 9l6 6M33 9l-6 6" stroke="#b9761a"/></g></svg>`,
-  repair: `<img class="psvg" src="assets/icons/repair.png" alt="">`,
-  tow:    `<img class="psvg" src="assets/icons/tow.png" alt="">`,
-  back:   `<img class="psvg" src="assets/icons/back.png" alt="">`,
-  again:  `<img class="psvg" src="assets/icons/replay.png" alt="">`,
-  home:   `<img class="psvg" src="assets/icons/home.png" alt="">`,
-  sound:  `<img class="psvg" src="assets/icons/sound.png" alt="">`,
-  // kleines "+"-Abzeichen fuer Booster/Nachschub (bleibt Vektor)
-  plus: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="#39c26a" stroke="#0f2e1c" stroke-width="1.6"/><path d="M12 6v12M6 12h12" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/></svg>`
+  build: sym("bauen", "psvg"), turbo: sym("turbo", "psvg"), save: sym("sparschwein", "psvg"),
+  repair: sym("werkzeug", "psvg"), tow: sym("abschlepper", "psvg"), back: sym("zurueck", "psvg"),
+  again: sym("nochmal", "psvg"), home: sym("haus", "psvg"),
+  plus: sym("plus", "pplus")   // kleines Abzeichen fuer Booster/Nachschub
 };
 function costPips(icon, n) { let s = ""; for (let i = 0; i < Math.min(n, 6); i++) s += `<img class="cpip" src="${icon}" alt="">`; return s; }
 function resImg(icon) { return `<img class="pbig" src="${icon}" alt="">`; }
@@ -3133,7 +3098,7 @@ async function advance() {
       // Geraet weitergeben, bevor Handkarten sichtbar werden -- auch zu Beginn jeder Runde
       acting = false; renderBoardHidden();
       const res = lastResult ? `<div class="incresult">${lastResult}</div>` : "";
-      showOverlay(`${res}<div class="pass-emoji">🔄</div><h2>${human.name} ist dran</h2>
+      showOverlay(`${res}<div class="pass-emoji">${sym("weitergeben")}</div><h2>${human.name} ist dran</h2>
         <p>Gib das Gerät an ${human.name}. Dann tippen.</p>${sayBtn(`${human.name} ist dran. Gib das Gerät weiter.`)}
         <button class="big" id="goBtn">Bereit</button>`);
       Voice.say(`${human.name} ist dran. Gib das Gerät weiter.`);
@@ -3207,7 +3172,7 @@ function promptCommit(human) {
   // Strategie-Nudge in den ersten Runden (Playtester wünschte sich Beispiele/Strategien)
   if (game.round <= 2) {
     const tip = document.createElement("div"); tip.className = "acthint acttip";
-    tip.textContent = "💡 Grössere Zahl gewinnt den Kampf. Spare Treibstoff für starke Maschinen (5–6); eine Batterie gibt +2, wenn du mit Turbo baust.";
+    tip.innerHTML = sym("tipp") + " Grössere Zahl gewinnt den Kampf. Spare Treibstoff für starke Maschinen (5–6); eine Batterie gibt +2, wenn du mit Turbo baust.";
     $("#actionbar").appendChild(tip);
   }
   sideInfo(`Runde ${game.round}\n${human.name}${human.name === "Du" ? " bist" : " ist"} dran`);
@@ -3269,7 +3234,7 @@ async function revealAndResolve() {
       return { card: game.handCard(p, a.uid), label: "Abschlepper" };
     }
     if (a.type === "booster") return { card: game.handCard(p, a.uid), label: "Booster" };   // kein Emoji nötig
-    if (a.type === "repair") return { label: "🔧", word: "Reparieren" };
+    if (a.type === "repair") return { label: ICON.repair, word: "Reparieren" };
     return { label: ICON.save, word: "Sparen" };
   };
   // 3 – 2 – 1 – Aufdecken (Gefuehl von "gleichzeitig")
@@ -3305,7 +3270,7 @@ async function revealAndResolve() {
   const score = ev.find(e => e.t === "score");
   const towed = ev.find(e => e.t === "towed");
   const mid = centerOf("#centerMsg");
-  if (towed) { flash("🚛 abgeschleppt!"); Snd.place(); FX.burst(centerOf("#oppSlot").x, centerOf("#oppSlot").y, "176,182,190", 20); }
+  if (towed) { flash("abgeschleppt!"); Snd.place(); FX.burst(centerOf("#oppSlot").x, centerOf("#oppSlot").y, "176,182,190", 20); }
   if (clash) {
     Snd.clash(); shake(clash.winner === -1 ? 1.3 : 1); flashScreen();
     FX.ring(mid.x, mid.y, "255,207,63");   // kurzer Aufprall-Blitz (Ring), KEIN Gold-Konfetti mehr
@@ -3406,7 +3371,7 @@ function playFullscreenVideo(src, onDone, poster) {
   if (poster) v.poster = poster;                 // Startbild statt Schwarzbild vor dem Abspielen
   if (v.setAttribute) { v.setAttribute("playsinline", ""); v.setAttribute("webkit-playsinline", ""); }
   const skip = document.createElement("button"); skip.className = "fsskip"; skip.textContent = "Überspringen ▸";
-  const snd = document.createElement("div"); snd.className = "fssound" + (Snd.muted ? " gone" : ""); snd.textContent = "🔊 Antippen für Ton";
+  const snd = document.createElement("div"); snd.className = "fssound" + (Snd.muted ? " gone" : ""); snd.innerHTML = sym("ton") + " Antippen für Ton";
   sp.appendChild(v); sp.appendChild(skip); sp.appendChild(snd);
   document.body.appendChild(sp);
   let done = false, watchdog = 0, startGuard = 0, lastProgress = Date.now();
@@ -3456,31 +3421,31 @@ function winScreen() {
   }
   const stones = n => n === 1 ? "1 Kristall" : `${n} Kristalle`;
   const show = () => {
-    const unlockMsg = unlocked ? `<div class="unlockbanner">🎉 Neu: ${MOD_LABEL[unlocked]}!</div>` : "";
+    const unlockMsg = unlocked ? `<div class="unlockbanner">${sym("geschenk")} Neu: ${MOD_LABEL[unlocked]}!</div>` : "";
     const achMsg = freshAch.length ? `<div class="achunlocks"><div class="achunlead">Neuer Erfolg!</div>`
-      + freshAch.map(a => `<div class="achpop"><span class="achpe">${achSVG(a.id, true)}</span><span class="acht"><b>${a.name}</b>${a.desc}</span></div>`).join("")
+      + freshAch.map(a => `<div class="achpop"><span class="achpe">${achImg(a.id, true)}</span><span class="acht"><b>${a.name}</b>${a.desc}</span></div>`).join("")
       + `</div>` : "";
     let giftMsg = "";
     if (gift && !gift.done) {
       const dots = Array.from({ length: GIFT_EVERY }, (_, i) => `<i class="${i < gift.prog ? "on" : ""}"></i>`).join("");
       giftMsg = gift.card
-        ? `<div class="giftbox open"><div class="glcard glossy" style="background-image:url('${gift.card.img}')"><div class="foil"></div></div><b>🎁 Neue Glanzkarte:<br>${gift.card.name}</b></div>`
-        : `<div class="giftbox" role="img" aria-label="${gift.prog} von ${GIFT_EVERY} bis zum Geschenk"><span class="giftdots">${dots}</span><span class="gifticon">🎁</span></div>`;
+        ? `<div class="giftbox open"><div class="glcard glossy" style="background-image:url('${gift.card.img}')"><div class="foil"></div></div><b>Neue Glanzkarte:<br>${gift.card.name}</b></div>`
+        : `<div class="giftbox" role="img" aria-label="${gift.prog} von ${GIFT_EVERY} bis zum Geschenk"><span class="giftdots">${dots}</span><span class="gifticon">${sym("geschenk")}</span></div>`;
     }
     let title, line;
     if (humanWon) {
       FX.rain(); FX.burst(innerWidth / 2, innerHeight / 2, "255,207,63", 60, { spread: 14, g: 0.12 }); shake(1.4); Snd.win();
-      title = `🏆 ${w.name} ${w.name === "Du" ? "gewinnst" : "gewinnt"}!`;
+      title = `${sym("pokal", "sym winsym")} ${w.name} ${w.name === "Du" ? "gewinnst" : "gewinnt"}!`;
       line = `${stones(w.crystals)} in ${rounds} Runden.`;
     } else {                                 // Niederlage: ruhig und freundlich, ohne Pokal und Glitzer fuer den Gegner
-      title = "👍 Gut gespielt!";
+      title = `${sym("daumen", "sym winsym")} Gut gespielt!`;
       line = me.crystals ? `Du hast ${stones(me.crystals)} geholt. Nochmal?` : "Diesmal war der Computer schneller. Nochmal?";
     }
     const talk = [humanWon ? `${w.name} ${w.name === "Du" ? "gewinnst" : "gewinnt"}!` : `Gut gespielt! ${line}`,
       unlocked ? "Neu freigeschaltet: Weltkräfte!" : "", gift && gift.card ? "Geschenk! Du bekommst eine Glanzkarte!" : ""].filter(Boolean).join("|");
     const own = humanWon ? w.crystals : me.crystals;
     showOverlay(`<div class="winbanner">${title}</div>
-      ${own ? `<div class="wingems" aria-hidden="true">${"◆".repeat(own)}</div>` : ""}
+      ${own ? `<div class="wingems" aria-hidden="true">${'<img src="assets/kristall.png" alt="">'.repeat(own)}</div>` : ""}
       <p>${line}</p>${sayBtn(talk)}
       ${giftMsg}
       ${unlockMsg}
@@ -3512,12 +3477,12 @@ const Coach = {
       const r = t.getBoundingClientRect(), H = innerHeight;
       if (r.width) {
         ring = `<div class="coachring" style="left:${r.left - 10}px;top:${r.top - 10}px;width:${r.width + 20}px;height:${r.height + 20}px"></div>`
-          + `<div class="coachhand" style="left:${r.left + r.width / 2 - 20}px;top:${Math.min(H - 56, r.top + r.height - 18)}px">👆</div>`;
+          + `<div class="coachhand" style="left:${r.left + r.width / 2 - 20}px;top:${Math.min(H - 56, r.top + r.height - 18)}px">${sym("finger")}</div>`;
         // Sprechblase neben das Ziel, nie darauf
         pos = r.top + r.height / 2 > H * 0.45 ? `bottom:${Math.min(H - 150, H - r.top + 22)}px` : `bottom:auto;top:${Math.min(H - 170, r.bottom + 46)}px`;
       }
     }
-    c.innerHTML = ring + `<div class="coachbubble" style="${pos}"><div class="coachtext">${text}</div>${sayBtn(text)}${guide ? "" : '<div class="coachtap">👆 Weiter</div>'}</div>`;
+    c.innerHTML = ring + `<div class="coachbubble" style="${pos}"><div class="coachtext">${text}</div>${sayBtn(text)}${guide ? "" : `<div class="coachtap">${sym("finger")} Weiter</div>`}</div>`;
     if (document.body) document.body.appendChild(c);
     if (!guide) c.addEventListener("click", () => { if (this.el !== c) return; if (Snd.click) Snd.click(); Voice.stop(); this.clear(); onTap && onTap(); });
     this.el = c;
@@ -3557,7 +3522,7 @@ const TUT = {
   done() { try { localStorage.setItem("kb_tut_seen", "1"); } catch (e) {} },
   start() { this.play(); },   // keine Textseiten: gleich spielen, eine Regel pro Runde
   offer() {
-    showOverlay(`<div class="tutoffer"><h2>🎓 Neu hier?</h2><p>Sollen wir zusammen üben?</p>${sayBtn("Neu hier? Sollen wir zusammen üben?")}
+    showOverlay(`<div class="tutoffer"><h2>${sym("ueben")} Neu hier?</h2><p>Sollen wir zusammen üben?</p>${sayBtn("Neu hier? Sollen wir zusammen üben?")}
       <div class="tutofferbtns">
         <button class="big" id="tofferYes">Ja, zeig mir! ▶</button>
         <button class="big ghostbtn" id="tofferNo">Später</button>
@@ -3592,7 +3557,7 @@ const TUT = {
     op.pending = { type: "build", uid: weak.uid, turbo: false };   // Gegner baut Runde 1 eine kleine Maschine
     game.aiChoose = (p) => { const c = p.hand.find(x => x.kraft && x.cost <= p.fuel); return (game.round <= 1 && c) ? { type: "build", uid: c.uid, turbo: false } : { type: "pass" }; };
     this.active = true; persp = 0; renderBoard();
-    Coach.say("Hallo! 👋 Wir üben zusammen.", () => this.income());
+    Coach.say("Hallo! Wir üben zusammen.", () => this.income());
   },
   // Geführte Einkommens-Wahl: das Kind wählt Treibstoff ODER Batterie; beide Zweige führen zum Sieg.
   income() {
@@ -3635,15 +3600,15 @@ const TUT = {
     const clash = ev.find(e => e.t === "clash" && e.winner === 0);
     let msg = "Weiter geht's!";
     if (score) { const left = game.opts.target - game.players[0].crystals; msg = left > 0 ? `Ein Kristall! Noch ${left} bis zum Sieg.` : "Ein Kristall!"; }
-    else if (clash) msg = "Die grössere Zahl gewinnt! 💪";
+    else if (clash) msg = "Die grössere Zahl gewinnt!";
     const g = game; wait(250, g).then(ok => { if (ok) Coach.say(msg, () => this.round()); });
   },
   finish() {
     this.active = false; Coach.clear(); this.done(); resultShown = true;
     Voice.say("Geschafft! Jetzt kannst du spielen.");
     FX.rain(); if (Snd.win) Snd.win(); shake(1.2);
-    showOverlay(`<div class="winbanner">🏆 Geschafft — du hast gewonnen!</div>
-      <p>Jetzt kennst du das Spiel. Viel Spass! 🚀</p>
+    showOverlay(`<div class="winbanner">${sym("pokal", "sym winsym")} Geschafft — du hast gewonnen!</div>
+      <p>Jetzt kennst du das Spiel. Viel Spass!</p>
       <div class="incpick" style="margin-top:16px">
         <button class="pbtn pagain pbig-btn" id="tagain" title="Nochmal lernen" aria-label="Nochmal lernen"><span class="picon">${ICON.again}</span></button>
         <button class="pbtn phome pghost pbig-btn" id="tmenu" title="Zum Menü" aria-label="Zum Menü"><span class="picon">${ICON.home}</span></button>
@@ -3654,7 +3619,7 @@ const TUT = {
 };
 // ================= ELTERNBEREICH =================
 // Nur fuer Erwachsene: Datenschutz, Spielstand sichern, Vorlesen, Regeln. Keine Links nach aussen.
-const APP_VERSION = "78";
+const APP_VERSION = "79";
 const Backup = {
   KEYS: ["kb_ach", "kb_wins_m1", "kb_wins_m2", "kb_auto", "kb_tut_seen", "kb_world_seen"],
   make() {
@@ -3704,7 +3669,7 @@ function showParents() {
     <button class="big ghostbtn" id="paShow">Code anzeigen</button>
     <button class="big ghostbtn" id="paLoad">Code einlösen</button>
     <h3>Mehr</h3>
-    <button class="big ghostbtn" id="paRules">📖 Alle Regeln</button>
+    <button class="big ghostbtn" id="paRules">${sym("buch")} Alle Regeln</button>
     <button class="big ghostbtn" id="paReset">Alles zurücksetzen</button>
     <p class="pver">Version ${APP_VERSION}</p>
     <button class="big" id="paClose">Fertig</button></div>`);

@@ -22,9 +22,9 @@ global.localStorage={ getItem:k=>store.has(k)?store.get(k):null, setItem:(k,v)=>
 
 let html=fs.readFileSync("KOSMOBAGGER.html","utf8");
 let js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
-js += `\nglobalThis.__ach=Ach;\nglobalThis.__achSVG=achSVG;\n`;
+js += `\nglobalThis.__ach=Ach;\nglobalThis.__achImg=achImg;\nglobalThis.__achAll=ACHS;\n`;
 try { new Function(js)(); } catch(e){ console.log("LOAD-FEHLER:", e.stack); process.exit(1); }
-const Ach=globalThis.__ach, achSVG=globalThis.__achSVG;
+const Ach=globalThis.__ach, achImg=globalThis.__achImg, ACHS=globalThis.__achAll;
 
 let fails=0;
 const assert=(c,m)=>{ if(!c){ console.log("  FAIL:",m); fails++; } else console.log("  ok:",m); };
@@ -48,11 +48,11 @@ assert(!f.includes("fast")&&!f.includes("boss")&&!f.includes("worlds"),"keine Fe
 while(Ach.state().games<10) Ach.record({won:false, round:8, target:5, oppC:5, level:0.6, modules:2});
 assert(!!Ach.state().unlocked.veteran,"veteran nach 10 Partien");
 assert(!!store.get("kb_ach") && JSON.parse(store.get("kb_ach")).unlocked.first,"in localStorage persistiert");
-// Sticker-Grafik: SVG statt Emoji, freigeschaltet vs gesperrt unterscheidbar
-const svgOn=achSVG("first",true), svgOff=achSVG("first",false);
-assert(/<svg/.test(svgOn) && /achmedal/.test(svgOn),"achSVG liefert SVG-Medaille");
-assert(/a8 8 0/.test(svgOff),"gesperrte Medaille zeigt Schloss");
-assert(svgOn!==svgOff,"freigeschaltet != gesperrt");
-
-console.log(fails? `\nErfolge-Logik: ${fails} FEHLER` : "\nErfolge-Logik + Sticker-SVG: alle Checks durch.");
+// Medaillen: jede freigeschaltete hat ein eigenes Bild, gesperrte zeigen die Schloss-Medaille
+const datei=h=>(h.match(/src="([^"]+)"/)||[])[1];
+const an=ACHS.map(a=>datei(achImg(a.id,true)));
+assert(ACHS.length===21 && new Set(an).size===21,"21 verschiedene Medaillen");
+assert(an.every(f=>fs.existsSync(f)),"alle Medaillen-Bilder vorhanden");
+assert(ACHS.every(a=>/m-gesperrt/.test(achImg(a.id,false))) && fs.existsSync(datei(achImg("first",false))),"gesperrte Medaille zeigt Schloss");
+console.log(fails? `\nErfolge-Logik: ${fails} FEHLER` : "\nErfolge-Logik + Medaillen: alle Checks durch.");
 process.exit(fails?2:0);

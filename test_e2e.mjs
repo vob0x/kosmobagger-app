@@ -98,7 +98,7 @@ const T = {
     await p.click("#menuBtn"); await Promise.all([p.waitForNavigation(), p.click("#mbLeave")]); ok(await p.evaluate(() => !window.__same), "neue Version im Menue geladen");
     ok(await p.evaluate(() => caches.has("zeiterfassung-v3")), "Speicher anderer Apps bleibt unberuehrt");
     await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(600); await p.click("#startBtn"); ok(await p.isVisible("#inFuel"), "ohne Internet spielbar");
-    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v78"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
+    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v79"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
   },
   async "Uebungsrunde: das Kind spielt selbst"() {
     for (const k of ["tinBat", "tinFuel"]) {
@@ -125,7 +125,7 @@ const T = {
   },
   async "Verlieren ist freundlich und bringt etwas"() {
     const p = await open({ fast: true, store: { kb_cfg: '{"ai":0.97,"target":3}' } }); await p.click("#startBtn"); ok(await playOut(p, false), "Partie zu Ende"); await p.waitForTimeout(200); await p.shot("verloren");
-    const t = await p.innerText("#overlay"); ok(/Gut gespielt/.test(t) && !/🏆/.test(t), "freundlicher Text, kein Pokal"); ok((await p.$$(".giftdots .on")).length === 1, "zaehlt fuer das Geschenk");
+    const t = await p.innerText("#overlay"); ok(/Gut gespielt/.test(t) && !(await p.$("#overlay img[src*=pokal]")), "freundlicher Text, kein Pokal"); ok((await p.$$(".giftdots .on")).length === 1, "zaehlt fuer das Geschenk");
     for (let i = 0; i < 2; i++) { await p.click("#againBtn"); await p.waitForSelector("#againBtn", { state: "detached" }).catch(() => {}); await playOut(p, false); await p.waitForTimeout(150); }
     await p.shot("geschenk"); ok(!!(await p.$(".giftbox.open")), "3. Partie schenkt eine Glanzkarte");
     ok(await p.evaluate(() => JSON.parse(localStorage.kb_ach).gifts.length) === 1, "Geschenk gespeichert");
