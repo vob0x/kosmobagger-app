@@ -968,7 +968,6 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
   cursor:pointer;display:flex;align-items:center;justify-content:center;margin:4px auto 10px;box-shadow:0 4px 0 rgba(0,0,0,.4);flex:none}
 .saybtn svg{width:30px;height:30px}
 .saybtn:active{transform:translateY(3px);box-shadow:none}
-.novoice .saybtn{display:none}
 
 /* Uebungsrunde: das Kind tippt selbst -> nichts verdecken */
 .coach.guide{background:none;pointer-events:none;cursor:default}

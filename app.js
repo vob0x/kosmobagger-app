@@ -1,5 +1,6 @@
 import { Game, TANK_MAX, BAT_MAX, WORLD_POWERS } from "./engine.js";
 import { CARD_BACK, WORLD_COLORS, MACHINES } from "./cards.js";
+import { VOICE_FILES } from "./voice.js";
 
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
@@ -96,33 +97,60 @@ const Snd = (() => {
   };
 })();
 
-// ---------- Vorlesen (Stimme des Geraets) ----------
-// Nur Stimmen, die AUF dem Geraet laufen (localService): So geht kein Text an fremde Server.
-// Gibt es keine deutsche Geraetestimme, verschwinden die Lautsprecher-Knoepfe.
+// ---------- Vorlesen (feste Tonaufnahmen) ----------
+// Jeder Satz liegt als Datei in assets/voice (Zuordnung in voice.js, Kartengeschichten: bio-<Karte>.mp3).
+// Mehrere Saetze mit "|" trennen, sie laufen nacheinander. Fehlt eine Aufnahme, springt die Geraetestimme ein,
+// aber nur eine, die AUF dem Geraet laeuft (localService): So geht kein Text an fremde Server.
 const Voice = (() => {
+  const DIR = "assets/voice/";
   const syn = typeof speechSynthesis !== "undefined" ? speechSynthesis : null;
-  let voice = null, on = Store.get("kb_voice", "1") === "1";
+  const au = typeof Audio === "function" ? new Audio() : null;
+  let voice = null, on = Store.get("kb_voice", "1") === "1", run = 0, files = null;
   function pick() {
     try {
       const de = syn.getVoices().filter(v => /^de([-_]|$)/i.test(v.lang) && v.localService);
       voice = de.find(v => /CH/i.test(v.lang)) || de.find(v => v.default) || de[0] || null;
-      if (document.body && document.body.classList) document.body.classList.toggle("novoice", !voice);
     } catch (e) { voice = null; }
   }
   if (syn) { pick(); if (syn.addEventListener) syn.addEventListener("voiceschanged", pick); }
-  else if (typeof document !== "undefined" && document.body && document.body.classList) document.body.classList.add("novoice");
-  const clean = t => String(t).replace(/<[^>]*>/g, " ").replace(/[^\p{L}\p{N}\s.,:;!?«»„“"'+\-–]/gu, " ").replace(/\+(\d)/g, "plus $1").replace(/\s+/g, " ").trim();
-  return {
-    stop() { try { if (syn) syn.cancel(); } catch (e) {} },
+  const clean = t => String(t).replace(/<[^>]*>/g, "").replace(/[^\p{L}\p{N}\s.,:;!?«»„“"'+\-–]/gu, " ").replace(/\+(\d)/g, "plus $1").replace(/\s+/g, " ").trim();
+  const fileFor = t => {
+    if (!files) {
+      files = new Map(Object.entries(VOICE_FILES).map(([k, f]) => [clean(k), f]));
+      for (const m of MACHINES) files.set(clean(bioText(m)), `bio-${m.id}.mp3`);
+    }
+    return files.get(clean(t));
+  };
+  function device(text) {
+    if (!syn || !voice) return;
+    try { const u = new SpeechSynthesisUtterance(clean(text)); u.voice = voice; u.lang = voice.lang; u.rate = 0.92; syn.speak(u); } catch (e) {}
+  }
+  // iOS spielt Ton erst nach einem Tipp: beim ersten Tipp kurz eine stille Datei abspielen.
+  if (au && document.addEventListener) {
+    au.preload = "auto";
+    document.addEventListener("click", () => { if (au.paused && !au.src) { au.src = DIR + "still.mp3"; const p = au.play(); if (p && p.catch) p.catch(() => {}); } }, { once: true });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) api.stop(); });
+  }
+  const api = {
+    stop() { run++; try { if (au) au.pause(); if (syn) syn.cancel(); } catch (e) {} },
     // tapped: das Kind hat den Lautsprecher angetippt -> auch wenn automatisches Vorlesen aus ist
     say(text, tapped = false) {
-      if (!syn || !voice || Snd.muted || (!on && !tapped)) return;
-      try { syn.cancel(); const u = new SpeechSynthesisUtterance(clean(text)); u.voice = voice; u.lang = voice.lang; u.rate = 0.92; syn.speak(u); } catch (e) {}
+      if (Snd.muted || (!on && !tapped)) return;
+      this.stop();
+      const me = run, parts = String(text).split("|").map(t => t.trim()).filter(Boolean), list = parts.map(fileFor);
+      if (!au || list.some(f => !f)) return device(parts.join(" "));
+      let i = 0;
+      const failed = e => { if (me === run && !(e && (e.name === "AbortError" || e.name === "NotAllowedError"))) { run++; device(parts.slice(i - 1).join(" ")); } };
+      const next = () => {
+        if (me !== run || i >= list.length) return;
+        au.src = DIR + list[i++]; const p = au.play(); if (p && p.catch) p.catch(failed);
+      };
+      au.onended = next; next();
     },
     get on() { return on; },
     set on(v) { on = !!v; Store.set("kb_voice", on ? "1" : "0"); if (!on) this.stop(); },
-    get available() { return !!voice; },
   };
+  return api;
 })();
 const esc = t => String(t).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 // Lautsprecher-Knopf: liest den Text (nochmal) vor.
@@ -555,6 +583,7 @@ const BIO = {
   "TRK-5": "Riesige Räder, riesiger Spass! Der Monster-Truck rollt über alles drüber — bumm, bumm, bumm. Kein Hügel ist ihm zu hoch, keine Pfütze zu tief. Der Schwerlast-Truck schaut neidisch auf seine dicken Reifen, und der Riesen-Schlepper nennt ihn stolz „kleiner Bruder“, obwohl er der Stärkste aller Trucks ist. Wenn er hüpft, wackelt die ganze Strasse!",
   "TRK-6": "Der längste Truck der ganzen Strasse — vorne der Motor, hinten kein Ende in Sicht. Der Riesen-Schlepper schleppt ganze Häuserzeilen von einer Stadt zur nächsten und hupt dabei fröhlich: tuut-tuut! Kinder winken ihm zu, weil er so lang ist, dass man beim Zählen der Räder durcheinanderkommt. Sein grosser Bruder im Herzen? Der Monster-Truck.",
 };
+function bioText(m) { return `${m.name}. ${BIO[m.id] || ""}`; }   // so steht es auch in der Aufnahme bio-<Karte>.mp3
 const WORLD_IDX = { BAU: 0, KOSMOS: 1, TECHNIK: 2, TRUCKS: 3 };
 // Sammlung nach Welt, dann nach STÄRKE sortieren (fixt Rot: Riesen-Schlepper 5 vor Monster-Truck 6).
 const MACHINES_SORTED = MACHINES.slice().sort((a, b) => (WORLD_IDX[a.world] - WORLD_IDX[b.world]) || (a.kraft - b.kraft));
@@ -568,7 +597,7 @@ function showCardZoom(id) {
   showOverlay(`<div class="zoomscreen">`
     + `<div class="zoomcard${on ? " glossy" : ""}" style="background-image:url('${m.img}')">${foil}</div>`
     + `<h2 class="zoomname">${m.name}</h2>`
-    + sayBtn(`${m.name}. ${BIO[id] || ""}`)
+    + sayBtn(bioText(m))
     + `<p class="zoombio">${BIO[id] || ""}</p>${lock}`
     + `<button class="big" id="zoomClose">Zurück</button></div>`);
   const c = $("#zoomClose"); if (c) c.onclick = () => { Voice.stop(); Snd.click(); showGlossy(); };
@@ -1221,7 +1250,7 @@ async function advance() {
       showOverlay(`${res}<div class="pass-emoji">🔄</div><h2>${human.name} ist dran</h2>
         <p>Gib das Gerät an ${human.name}. Dann tippen.</p>${sayBtn(`${human.name} ist dran. Gib das Gerät weiter.`)}
         <button class="big" id="goBtn">Bereit</button>`);
-      Voice.say(`${human.name} ist dran.`);
+      Voice.say(`${human.name} ist dran. Gib das Gerät weiter.`);
       $("#goBtn").onclick = () => { Snd.click(); holder = human.idx; startHumanTurn(human); };
       return;
     }
@@ -1259,7 +1288,7 @@ function promptIncome(human) {
       <div class="incopt"><button class="pbtn pincome pfuel" id="inFuel" title="Treibstoff nehmen" aria-label="Treibstoff nehmen"><img class="pbig xl" src="assets/kanister.png" alt=""></button><div class="pcap"><b>Treibstoff</b><span>Maschinen bauen</span></div></div>
       ${m2 ? `<div class="incopt"><button class="pbtn pincome pbat" id="inBat" title="Batterie nehmen" aria-label="Batterie nehmen"><img class="pbig xl" src="assets/batterie.png" alt=""></button><div class="pcap"><b>Batterie</b><span>+2 Kraft beim Bauen</span></div></div>` : ""}
     </div>`);
-  if (game.round <= 2) Voice.say("Nimm eins: Treibstoff zum Bauen, oder eine Batterie für mehr Kraft.");
+  if (game.round <= 2) Voice.say(m2 ? "Nimm eins: Treibstoff zum Bauen, oder eine Batterie für mehr Kraft." : "Nimm Treibstoff zum Bauen.");
   const pick = async k => {
     Voice.stop();
     game.setIncome(human.idx, k); hideOverlay();
@@ -1561,8 +1590,8 @@ function winScreen() {
       title = "👍 Gut gespielt!";
       line = me.crystals ? `Du hast ${stones(me.crystals)} geholt. Nochmal?` : "Diesmal war der Computer schneller. Nochmal?";
     }
-    const giftTalk = gift && gift.card ? ` Geschenk! Du bekommst eine Glanzkarte: ${gift.card.name}.` : "";
-    const talk = `${title} ${line}${unlocked ? ` Neu freigeschaltet: ${MOD_LABEL[unlocked]}.` : ""}${giftTalk}`;
+    const talk = [humanWon ? `${w.name} ${w.name === "Du" ? "gewinnst" : "gewinnt"}!` : `Gut gespielt! ${line}`,
+      unlocked ? "Neu freigeschaltet: Weltkräfte!" : "", gift && gift.card ? "Geschenk! Du bekommst eine Glanzkarte!" : ""].filter(Boolean).join("|");
     const own = humanWon ? w.crystals : me.crystals;
     showOverlay(`<div class="winbanner">${title}</div>
       ${own ? `<div class="wingems" aria-hidden="true">${"◆".repeat(own)}</div>` : ""}
@@ -1615,7 +1644,7 @@ const Coach = {
 const WORLD_PANELS = [
   { img: "cards/TRK-5_Monster-Truck.webp", t: "Neu: <b>Weltkräfte</b>! Wähle 2 von 4 Welten. Jede hat eine eigene Kraft." },
   { img: "cards/BAU-5_Turbo-Bagger.webp", t: "<b>Bau</b> und <b>Kosmos</b> nehmen dem Gegner einen Kanister weg." },
-  { img: "cards/TEC-6_Boss-Roboter.webp", t: "<b>Trucks</b> sind um 1 stärker. <b>Technik</b> nimmt dem Gegner nach einem Sieg Kanister und Batterie weg." },
+  { img: "cards/TEC-6_Boss-Roboter.webp", t: "Die <b>Trucks</b> sind um 1 stärker. Die <b>Technik</b> nimmt dem Gegner nach einem Sieg Kanister und Batterie weg." },
 ];
 function showPanels(P, onDone) {
   let i = 0;
@@ -1739,7 +1768,7 @@ const TUT = {
 };
 // ================= ELTERNBEREICH =================
 // Nur fuer Erwachsene: Datenschutz, Spielstand sichern, Vorlesen, Regeln. Keine Links nach aussen.
-const APP_VERSION = "77";
+const APP_VERSION = "78";
 const Backup = {
   KEYS: ["kb_ach", "kb_wins_m1", "kb_wins_m2", "kb_auto", "kb_tut_seen", "kb_world_seen"],
   make() {
@@ -1778,7 +1807,7 @@ function showParents() {
   showOverlay(`<div class="parents"><h2>Elternbereich</h2>
     <h3>Datenschutz</h3>
     <p>Die App hat keine Konten, keine Werbung, keine Käufe und kein Tracking. Spielstand und Einstellungen bleiben auf diesem Gerät. Die App schickt sie an niemanden.</p>
-    <p>Vorgelesen wird nur mit einer Stimme, die auf dem Gerät installiert ist. Beim Laden der App sieht der Webhoster (zurzeit GitHub) technisch bedingt die IP-Adresse, wie bei jeder Webseite. Danach läuft das Spiel auch ohne Internet.</p>
+    <p>Die Vorlesestimme ist künstlich erzeugt und liegt als Tonaufnahme in der App. Beim Laden der App sieht der Webhoster (zurzeit GitHub) technisch bedingt die IP-Adresse, wie bei jeder Webseite. Danach läuft das Spiel auch ohne Internet.</p>
     <p>Löschen: unten «Alles zurücksetzen» oder die Websitedaten im Browser entfernen.</p>
     <h3>Vorlesen</h3>
     <button class="big ghostbtn" id="paVoice"></button>
@@ -1795,7 +1824,7 @@ function showParents() {
     <button class="big" id="paClose">Fertig</button></div>`);
   const msg = t => { $("#paMsg").textContent = t; };
   const after = () => { refreshGlossy(); applyProgression(); };
-  const vl = () => { $("#paVoice").textContent = !Voice.available ? "Keine deutsche Stimme auf diesem Gerät" : Voice.on ? "Automatisch vorlesen: an" : "Automatisch vorlesen: aus"; };
+  const vl = () => { $("#paVoice").textContent = Voice.on ? "Automatisch vorlesen: an" : "Automatisch vorlesen: aus"; };
   vl();
   $("#paVoice").onclick = () => { Voice.on = !Voice.on; vl(); };
   $("#paShow").onclick = () => { const c = $("#paCode"); c.value = Backup.make(); c.focus(); c.select(); msg("Code kopieren und sicher aufbewahren."); };
