@@ -521,7 +521,7 @@ body.playing #introwrap{opacity:0}
 .pbtn .pbig.xl{width:88px;height:88px}
 .pbtn .pbadge{position:absolute;right:-12px;top:-12px;width:28px;height:28px;line-height:0;
   filter:drop-shadow(0 2px 4px rgba(0,0,0,.5))}
-.pbtn .pbadge svg{width:28px;height:28px}
+.pbtn .pbadge .pplus{width:28px;height:28px}
 .pbtn .pcost{display:flex;gap:3px;align-items:center;justify-content:center;flex-wrap:wrap;max-width:88px}
 .pbtn .cpip{width:18px;height:18px;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.45))}
 /* Farbcodierung je Aktion (Kind lernt die Farbe + Form) */
@@ -539,9 +539,6 @@ body.playing #introwrap{opacity:0}
 /* Chrome-Buttons (Menü/Ton) mit Artwork-Icon */
 .chromeicon{width:22px;height:22px;object-fit:contain;filter:drop-shadow(0 1px 2px rgba(0,0,0,.5));vertical-align:middle}
 #menuBtn,#muteBtn{display:flex;align-items:center;justify-content:center;padding:0}
-#muteBtn.muted img{opacity:.5}
-#muteBtn.muted::after{content:"";position:absolute;left:5px;right:5px;top:50%;height:3px;border-radius:2px;
-  background:#e2564a;transform:translateY(-1px) rotate(-22deg);box-shadow:0 0 0 1px rgba(0,0,0,.45)}
 
 /* Einkommen: extra grosse Auswahlflaechen */
 .incpick{display:flex;gap:16px;justify-content:center;align-items:center;flex-wrap:wrap}
@@ -944,7 +941,7 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
 /* Startbildschirm: zwei Bilder + ein grosser Knopf */
 .modeseg{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:clamp(8px,1.8vh,18px)}
 .modeseg button{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;padding:clamp(8px,1.4vh,14px) 8px;font-size:clamp(15px,2.2vh,20px)}
-.modeseg svg{width:min(100%,clamp(96px,17vh,170px));height:auto;display:block}
+.modeseg .modepic{width:min(100%,clamp(96px,17vh,170px));height:auto;display:block}
 #startBtn.big{display:flex;align-items:center;justify-content:center;gap:12px;min-height:clamp(64px,11vh,96px);font-size:clamp(24px,4vh,36px)}
 #startBtn svg{width:1.25em;height:1.25em;flex:none}
 .subbtns .big{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0;font-size:clamp(12px,1.7vh,15px)}
@@ -964,9 +961,9 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
 .aiseg{display:grid;grid-template-columns:1fr 1fr}
 
 /* Vorlese-Knopf */
-.saybtn{width:52px;height:52px;border-radius:50%;border:2.5px solid #d6f6ff;background:linear-gradient(180deg,#57b8ee,#2a78c8);color:#fff;
+.saybtn{width:52px;height:52px;border-radius:50%;border:2.5px solid #d6f6ff;background:linear-gradient(180deg,#fff3d2,#f0cf86);color:#fff;
   cursor:pointer;display:flex;align-items:center;justify-content:center;margin:4px auto 10px;box-shadow:0 4px 0 rgba(0,0,0,.4);flex:none}
-.saybtn svg{width:30px;height:30px}
+.saybtn .sym{width:36px;height:36px;margin:0}
 .saybtn:active{transform:translateY(3px);box-shadow:none}
 
 /* Uebungsrunde: das Kind tippt selbst -> nichts verdecken */
@@ -1018,7 +1015,7 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
   #menuHero,#menuLogo{display:none}
   .brand{align-self:center}
   .modeseg{grid-area:mode;margin-top:0} #startBtn.big{grid-area:start;margin-top:0} .subbtns{grid-area:sub} .footbtns{grid-area:foot;margin-top:0}
-  .modeseg svg{width:min(100%,clamp(70px,22vh,130px))}
+  .modeseg .modepic{width:min(100%,clamp(70px,22vh,130px))}
 }
 
 /* SPIEL im Handy-Querformat: Bauplaetze links nebeneinander, Hand und Knoepfe rechts */
@@ -1055,3 +1052,22 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
   #flash,#fx,canvas.confetti{display:none}
   .foil,.slot .card.idle,.slot .card.pending,.slot.buildable,.coachring,.coachhand,.achcell.on .achbig{animation:none}
 }
+
+/* Gemalte Symbole im Stil der Karten */
+.sym{width:1.45em;height:1.45em;object-fit:contain;vertical-align:-.38em;flex:none;pointer-events:none}
+.pbtn .psvg,.chromeicon,.modepic,.achmedal{object-fit:contain;pointer-events:none}
+.subbtns .sym{width:clamp(38px,6.2vh,60px);height:clamp(38px,6.2vh,60px);filter:drop-shadow(0 2px 3px rgba(0,0,0,.4))}
+.footbtns button{display:inline-flex;align-items:center;gap:6px}
+.footbtns .sym{width:26px;height:26px}
+.pass-emoji .sym{width:112px;height:112px}
+.coachhand .sym{width:52px;height:52px}
+.gifticon .sym{width:46px;height:46px}
+.winbanner .winsym{width:1.7em;height:1.7em;vertical-align:-.5em}
+.wingems img{width:34px;height:34px;object-fit:contain;margin:0 3px}
+/* Die Bilder haben rundum etwas Luft, darum groesser als die alten flachen Zeichen */
+.pbtn .psvg{width:68px;height:68px}
+.pbtn.pbig-btn .psvg{width:62px;height:62px}
+#menuBtn .chromeicon,#muteBtn .chromeicon{width:42px;height:42px}
+.achcell .achbig .achmedal{width:clamp(66px,10vh,88px);height:clamp(66px,10vh,88px)}
+@media (min-width:700px) and (min-height:700px){.pbtn .psvg{width:88px;height:88px}}
+@media (max-height:520px){.pbtn .psvg,.pbtn.pbig-btn .psvg{width:54px;height:54px}.achcell .achbig .achmedal{width:54px;height:54px}}
