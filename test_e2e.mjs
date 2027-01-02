@@ -181,7 +181,7 @@ const T = {
     await p.reload(); await p.waitForTimeout(500); ok(await p.evaluate(async () => !window.__same && !window.kbUpdateWaiting), "neue Version gilt ab dem naechsten Start");
     ok(await p.evaluate(() => caches.has("zeiterfassung-v3")), "Speicher anderer Apps bleibt unberuehrt");
     await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(600); await p.click("#startBtn"); ok(await p.isVisible("#inFuel"), "ohne Internet spielbar");
-    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v85"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
+    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v87"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
   },
   async "Uebungsrunde: das Kind spielt selbst"() {
     for (const k of ["tinBat", "tinFuel"]) {
