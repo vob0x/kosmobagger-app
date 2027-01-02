@@ -128,6 +128,37 @@ const T = {
       ok(klein && r.drin && r.frei && r.score >= 24 && r.seite === w > h, `${w}x${h}: ${JSON.stringify({ menue: klein, ...r })}`); await p.shot(`tablet-${w}`); await p.context().close();
     }));
   },
+  async "Handkarten quer auf gleicher Hoehe"() {
+    const gr = [[667, 375], [740, 320], [844, 390], [932, 430], [1180, 820], [1366, 1024]];
+    // Nur zwei Seiten aufs Mal, sonst faellt das Tongeraet des Testrechners aus
+    await Promise.all([0, 1].map(async () => { for (let g; (g = gr.shift());) {
+      const [w, h] = g;
+      const p = await open({ w, h }); await p.click("#startBtn"); await income(p); await p.waitForSelector(".psave"); await p.waitForTimeout(900);
+      const mass = () => p.evaluate(() => {
+        const q = e => e.getBoundingClientRect(), m = r => (r.top + r.bottom) / 2, me = q(document.querySelector("#meSlot"));
+        const hand = [...document.querySelectorAll("#meArea .mehand .handcard")].map(q), b = [...document.querySelectorAll("#actionbar .pbtn")].map(q);
+        return { achse: Math.round(Math.abs((Math.min(...hand.map(r => r.top)) + Math.max(...hand.map(r => r.bottom))) / 2 - m(me))), knopf: Math.round(Math.min(...b.map(r => r.height))), n: b.length,
+          drin: b.every(r => r.bottom <= innerHeight && r.right <= innerWidth + 1 && r.left >= me.right - 2), frei: b.every(r => hand.every(c => c.bottom <= r.top + 2)),
+          karten: hand.every(c => c.left >= me.right - 2 && c.right <= innerWidth + 1) };
+      });
+      const a = await mass(); ok(a.achse <= 3 && a.knopf >= 56 && a.drin && a.frei && a.karten, `${w}x${h}: ${JSON.stringify(a)}`); await p.shot(`achse-${w}`);
+      // Gesicherte Partie umbauen: Abschlepper gegen stehende Maschine ergibt vier Knoepfe, Maschine mit Batterie drei
+      await p.evaluate(() => {
+        const s = JSON.parse(localStorage.kb_game), [x, y] = s.g.players;
+        const hol = (pl, id) => { for (const st of [pl.hand, pl.deck]) { const i = st.findIndex(c => c[0] === id); if (i >= 0) return st.splice(i, 1)[0]; } };
+        const neu = ["ABSCHLEPPER", "BAU-2", "KOS-3"].map(id => hol(x, id)); x.deck.push(...x.hand); x.hand = neu;
+        Object.assign(x, { fuel: 3, bat: 2, income: "fuel", pending: null }); y.slot = hol(y, "TRK-2"); y.pending = { type: "none" };
+        localStorage.kb_game = JSON.stringify(s);
+      });
+      await p.reload(); await p.waitForSelector(".psave"); await p.waitForTimeout(700);
+      for (const [i, n] of [[0, 4], [1, 3]]) {
+        const r = await (await p.$$(".handcard .card"))[i].boundingBox(); await p.mouse.click(r.x + r.width / 2, r.y + r.height / 2); await p.waitForTimeout(450);
+        const d = await mass(); await p.shot(`achse-${w}-${n}`);
+        ok(d.n === n && d.drin && d.frei && d.knopf >= 56, `${w}x${h} mit ${n} Knoepfen: ${JSON.stringify(d)}`); await p.click(".pback"); await p.waitForTimeout(200);
+      }
+      await p.context().close();
+    } }));
+  },
   async "Ergebnis im Querformat ohne Scrollen"() {
     await Promise.all([[844, 390], [667, 375], [740, 320]].map(async ([w, h]) => {
       const p = await open({ fast: true, w, h, store: { kb_cfg: '{"target":3}' } }); await p.click("#startBtn"); await playOut(p, true); await p.waitForTimeout(200);
@@ -150,7 +181,7 @@ const T = {
     await p.reload(); await p.waitForTimeout(500); ok(await p.evaluate(async () => !window.__same && !window.kbUpdateWaiting), "neue Version gilt ab dem naechsten Start");
     ok(await p.evaluate(() => caches.has("zeiterfassung-v3")), "Speicher anderer Apps bleibt unberuehrt");
     await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(600); await p.click("#startBtn"); ok(await p.isVisible("#inFuel"), "ohne Internet spielbar");
-    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v84"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
+    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v85"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
   },
   async "Uebungsrunde: das Kind spielt selbst"() {
     for (const k of ["tinBat", "tinFuel"]) {
