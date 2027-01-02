@@ -1768,7 +1768,7 @@ const TUT = {
 };
 // ================= ELTERNBEREICH =================
 // Nur fuer Erwachsene: Datenschutz, Spielstand sichern, Vorlesen, Regeln. Keine Links nach aussen.
-const APP_VERSION = "82";
+const APP_VERSION = "83";
 const STARTED = new Date().toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });   // zeigt, ob die App im Hintergrund weiterlief
 const Backup = {
   KEYS: ["kb_ach", "kb_wins_m1", "kb_wins_m2", "kb_auto", "kb_tut_seen", "kb_world_seen"],
@@ -1795,7 +1795,7 @@ const Backup = {
   reset() { for (const k of this.KEYS) try { localStorage.removeItem(k); } catch (e) {} },
 };
 function parentGate() {
-  const a = 12 + Math.floor(Math.random() * 8), b = 6 + Math.floor(Math.random() * 4);
+  const digit = () => 6 + Math.floor(Math.random() * 4), a = digit(), b = digit();   // 6 bis 9: leicht fuer Erwachsene, schwer fuer Kinder ab 6
   showOverlay(`<div class="parents"><h2>Für Erwachsene</h2><p>Wie viel ist ${a} × ${b}?</p>
     <input id="pgIn" inputmode="numeric" autocomplete="off" maxlength="4" aria-label="Ergebnis"><p id="pgMsg" class="pmsg" aria-live="polite"></p>
     <button class="big" id="pgOk">Weiter</button><button class="big ghostbtn" id="pgNo">Zurück</button></div>`);
@@ -1804,8 +1804,19 @@ function parentGate() {
   $("#pgIn").addEventListener("keydown", e => { if (e.key === "Enter") check(); });
   $("#pgNo").onclick = () => { Snd.click(); hideOverlay(); };
 }
+// Link zur App weitergeben: Teilen-Menue des Geraets, sonst Link kopieren, sonst Link anzeigen.
+const shareUrl = () => /^https?:$/.test(location.protocol) ? location.origin + location.pathname.replace(/index\.html$/, "") : "https://vob0x.github.io/kosmobagger-app/";
+async function shareApp(msg) {
+  const url = shareUrl(), data = { title: "KOSMOBAGGER", text: "KOSMOBAGGER: ein Kartenduell für Kinder ab 6. Kostenlos, ohne Werbung, läuft direkt im Browser.", url };
+  if (navigator.share) try { await navigator.share(data); return; } catch (e) { if (e && e.name === "AbortError") return; }   // abgebrochen ist kein Fehler
+  try { await navigator.clipboard.writeText(url); msg("Link kopiert. Jetzt in eine Nachricht einfügen."); } catch (e) { msg(url); }
+}
 function showParents() {
   showOverlay(`<div class="parents"><h2>Elternbereich</h2>
+    <h3>Weitersagen</h3>
+    <p>Gefällt euch das Spiel? Schick den Link an andere Familien.</p>
+    <button class="big" id="paShare">${sym("weitergeben")} App teilen</button>
+    <p id="paShareMsg" class="pmsg" aria-live="polite"></p>
     <h3>Datenschutz</h3>
     <p>Die App hat keine Konten, keine Werbung, keine Käufe und kein Tracking. Spielstand und Einstellungen bleiben auf diesem Gerät. Die App schickt sie an niemanden.</p>
     <p>Die Vorlesestimme ist künstlich erzeugt und liegt als Tonaufnahme in der App. Beim Laden der App sieht der Webhoster (zurzeit GitHub) technisch bedingt die IP-Adresse, wie bei jeder Webseite. Danach läuft das Spiel auch ohne Internet.</p>
@@ -1837,6 +1848,7 @@ function showParents() {
     if (!sure) { sure = true; $("#paReset").textContent = "Wirklich alles löschen? Nochmal tippen"; return; }
     Backup.reset(); after(); sure = false; $("#paReset").textContent = "Alles zurücksetzen"; msg("Der Spielstand ist gelöscht.");
   };
+  $("#paShare").onclick = () => { Snd.click(); shareApp(t => { $("#paShareMsg").textContent = t; }); };
   $("#paNew").onclick = () => location.reload();
   $("#paClose").onclick = () => { Snd.click(); hideOverlay(); };
 }

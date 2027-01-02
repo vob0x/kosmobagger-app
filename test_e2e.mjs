@@ -120,7 +120,7 @@ const T = {
     await p.reload(); await p.waitForTimeout(500); ok(await p.evaluate(async () => !window.__same && !window.kbUpdateWaiting), "neue Version gilt ab dem naechsten Start");
     ok(await p.evaluate(() => caches.has("zeiterfassung-v3")), "Speicher anderer Apps bleibt unberuehrt");
     await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(600); await p.click("#startBtn"); ok(await p.isVisible("#inFuel"), "ohne Internet spielbar");
-    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v82"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
+    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v83"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
   },
   async "Uebungsrunde: das Kind spielt selbst"() {
     for (const k of ["tinBat", "tinFuel"]) {
@@ -205,8 +205,11 @@ const T = {
   },
   async "Elternbereich und Sicherungscode"() {
     const p = await open({ store: { kb_ach: '{"unlocked":{"first":1},"wins":4,"games":7,"gifts":["KOS-3"]}', kb_wins_m2: "5" } });
-    const enter = async () => { await p.click("#parentBtn"); await p.fill("#pgIn", "1"); await p.click("#pgOk"); ok(!(await p.$("#paCode")), "falsches Ergebnis kommt nicht hinein"); const [a, b] = (await p.innerText(".parents p")).match(/\d+/g).map(Number); await p.fill("#pgIn", String(a * b)); await p.click("#pgOk"); };
-    await enter(); await p.shot("eltern"); await p.click("#paShow"); const code = await p.inputValue("#paCode");
+    const enter = async () => { await p.click("#parentBtn"); await p.fill("#pgIn", "1"); await p.click("#pgOk"); ok(!(await p.$("#paCode")), "falsches Ergebnis kommt nicht hinein"); const [a, b] = (await p.innerText(".parents p")).match(/\d+/g).map(Number); ok(a >= 6 && a <= 9 && b >= 6 && b <= 9, "Aufgabe mit einstelligen Zahlen"); await p.fill("#pgIn", String(a * b)); await p.click("#pgOk"); };
+    await p.evaluate(() => { navigator.share = async d => { window.__share = d; }; }); await enter(); await p.shot("eltern");
+    await p.click("#paShare"); ok(await p.evaluate(() => window.__share.url) === URL0, "Teilen gibt den Link zur App weiter");
+    await p.evaluate(() => { navigator.share = async () => { throw new DOMException("", "AbortError"); }; }); await p.click("#paShare"); ok(await p.innerText("#paShareMsg") === "", "Abbrechen zeigt keinen Fehler");
+    await p.evaluate(() => { navigator.share = undefined; Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async t => { window.__clip = t; } } }); }); await p.click("#paShare"); await p.waitForTimeout(100); ok(await p.evaluate(() => window.__clip) === URL0 && /kopiert/.test(await p.innerText("#paShareMsg")), "ohne Teilen-Menue wird der Link kopiert"); await p.click("#paShow"); const code = await p.inputValue("#paCode");
     await p.click("#paReset"); await p.click("#paReset"); ok(await p.evaluate(() => localStorage.kb_ach === undefined), "zurueckgesetzt");
     await p.fill("#paCode", "KB1.quatsch"); await p.click("#paLoad"); ok(/ungültig/.test(await p.innerText("#paMsg")), "falscher Code abgelehnt");
     const evil = "KB1." + Buffer.from(JSON.stringify({ kb_ach: JSON.stringify({ unlocked: { "<img src=x onerror=alert(1)>": 1 }, wins: "<b>", gifts: ["<script>"] }), kb_wins_m2: "<i>x" })).toString("base64");
