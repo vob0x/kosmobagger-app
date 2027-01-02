@@ -678,13 +678,13 @@ tryImg("assets/hero.webp", u => {
 });
 // Menue-Hintergrund: Intro-Video (stumm, Endlosschleife). Fehlt assets/intro.mp4,
 // bleibt einfach das Standbild arena.png stehen.
-let introVid = null;
+let introVid = null, introSrc = "";
 (() => {
   try {
     if (typeof document === "undefined" || typeof document.createElement !== "function") return;
     const wrap = document.createElement("div"); wrap.id = "introwrap";
     const v = document.createElement("video");
-    v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = "auto";
+    v.muted = true; v.loop = true; v.playsInline = true; v.preload = "auto";
     if (v.setAttribute) { v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); }
     if (v.addEventListener) {
       v.addEventListener("error", () => { if (wrap.remove) wrap.remove(); });
@@ -693,7 +693,7 @@ let introVid = null;
       v.addEventListener("loadeddata", () => playIntro());
     }
     if (document.addEventListener) document.addEventListener("pointerdown", () => playIntro(), { once: true });
-    v.src = "assets/intro.mp4";
+    introSrc = "assets/intro.mp4";   // erst nach dem Startfilm laden, sonst bremsen sich zwei Videos
     wrap.appendChild(v);
     const app = $("#app");
     if (app && app.parentNode && app.parentNode.insertBefore) app.parentNode.insertBefore(wrap, app);
@@ -735,21 +735,10 @@ const resumed = (() => {
   } catch (e) { clearSave(); return null; }
 })();
 
-// Erster Start pro Sitzung: Intro einmal als Vollbild zeigen, danach uebernimmt der Menue-Hintergrund.
-(() => {
-  try {
-    if (typeof requestAnimationFrame !== "function") return;                 // headless: kein Splash
-    if (typeof sessionStorage !== "undefined" && sessionStorage.getItem("kosmoIntroSeen")) { playIntro(); return; }
-    // Wer kurz weg war, soll den Startfilm nicht noch einmal sehen, auch wenn das Handy die App beendet hat.
-    const ago = Date.now() - (+Store.get("kb_intro") || 0), fresh = ago >= 0 && ago < 12 * 3600e3;
-    try { sessionStorage.setItem("kosmoIntroSeen", "1"); } catch (e) {}
-    if (resumed || fresh) { playIntro(); return; }
-    Store.set("kb_intro", String(Date.now()));
-    playFullscreenVideo("assets/intro.mp4", () => playIntro());
-  } catch (e) {}
-})();
-
-function playIntro() { if (!introVid || !introVid.play) return; const p = introVid.play(); if (p && p.catch) p.catch(() => {}); }
+// Startfilm: bei JEDEM Start der App (nicht beim Zurueckkommen in die laufende App). Der Aufruf steht am Dateiende,
+// weil danach die unterbrochene Partie oder die zuletzt offene Seite weitergeht.
+function playIntro() { if (!introVid || !introVid.play || document.querySelector(".fsvideo:not(.gone)")) return;   // nie neben einem Vollbild-Film
+  if (introSrc) { introVid.src = introSrc; introSrc = ""; } const p = introVid.play(); if (p && p.catch) p.catch(() => {}); }
 function backToMenu() {
   clearSave();
   game = null; acting = false; handHidden = false; TUT.active = false;   // laufende Ablaeufe enden beim naechsten wait()
@@ -1537,13 +1526,21 @@ function playFullscreenVideo(src, onDone, poster) {
   };
   const vis = () => { if (done) return; bump(); if (document.hidden) v.pause(); else if (!waiting) play(); };
   document.addEventListener("visibilitychange", vis);
-  on("ended", end); on("error", end); on("timeupdate", bump); on("playing", bump);
+  // Ladefehler (Netz, Tongeraet kurz belegt): zweimal neu versuchen, dann den Startknopf zeigen. Erst wenn es auch
+  // nach dem Tipp nicht geht, geht es ohne Film weiter.
+  let tries = 0;
+  const again = () => { v.src = src; play(); };
+  on("ended", end); on("error", () => {
+    tries++; if (tries > 3) return end();
+    if (tries === 3) { waiting = true; start.classList.remove("gone"); return; }
+    setTimeout(() => { if (!done) again(); }, 400 * tries);
+  }); on("timeupdate", bump); on("playing", bump);
   v.poster = poster || ""; v.src = src;
   sp.appendChild(v); sp.appendChild(start); sp.appendChild(skip); document.body.appendChild(sp);
   // Keine Abschaltung nach fester Zeit: Puffern darf dauern. Nur wenn 25 s lang nichts weitergeht, endet der Film.
   watchdog = setInterval(() => { if (v.ended || (!waiting && !document.hidden && Date.now() - lastProgress > 25000)) end(); }, 3000);
   skip.addEventListener("click", e => { e.stopPropagation(); end(); });
-  sp.addEventListener("click", () => { if (waiting) play(); });
+  sp.addEventListener("click", () => { if (waiting) { if (v.error) again(); else play(); } });
   play();
 }
 
@@ -1768,7 +1765,7 @@ const TUT = {
 };
 // ================= ELTERNBEREICH =================
 // Nur fuer Erwachsene: Datenschutz, Spielstand sichern, Vorlesen, Regeln. Keine Links nach aussen.
-const APP_VERSION = "83";
+const APP_VERSION = "84";
 const STARTED = new Date().toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });   // zeigt, ob die App im Hintergrund weiterlief
 const Backup = {
   KEYS: ["kb_ach", "kb_wins_m1", "kb_wins_m2", "kb_auto", "kb_tut_seen", "kb_world_seen"],
@@ -1860,7 +1857,10 @@ if ($("#videoBtn")) $("#videoBtn").addEventListener("click", () => { Snd.resume(
 if ($("#achBtn")) $("#achBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); showAchievements(); });
 if ($("#glossyBtn")) $("#glossyBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); showGlossy(); });
 refreshGlossy();   // beim Start einmal aus den gespeicherten Erfolgen berechnen
-if (resumed) { game = resumed; openTable(); }   // unterbrochene Partie geht direkt weiter
-else if (!document.querySelector(".fsvideo")) reopenView();
-// Beim allerersten Start das Tutorial anbieten (sobald das Menue sichtbar ist).
-if (!TUT.seen()) setTimeout(() => { if ($("#menu") && !$("#menu").classList.contains("hidden") && (!ov || ov.classList.contains("hidden"))) TUT.offer(); }, 2200);
+function afterStartFilm() {
+  if (resumed) { game = resumed; openTable(); return; }   // unterbrochene Partie geht weiter
+  playIntro(); reopenView();
+  // Beim allerersten Start das Tutorial anbieten (sobald das Menue sichtbar ist).
+  if (!TUT.seen()) setTimeout(() => { if ($("#menu") && !$("#menu").classList.contains("hidden") && (!ov || ov.classList.contains("hidden"))) TUT.offer(); }, 600);
+}
+playFullscreenVideo("assets/intro.mp4", afterStartFilm);
