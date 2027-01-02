@@ -26,7 +26,7 @@ Danach läuft alles **offline** (Service-Worker cached App + alle 28 Karten + Ic
 
 ## Aktualisieren
 Dateien ändern → `python3 build_app.py` → `npm test` → committen → pushen. Und in **`sw.js`** die
-`CACHE`-Version hochzählen (`v82` → `v83`, ebenso `APP_VERSION` in `app.js`), damit installierte Geräte die
+`CACHE`-Version hochzählen (`v83` → `v84`, ebenso `APP_VERSION` in `app.js`), damit installierte Geräte die
 neue Fassung laden. Das Präfix `kosmobagger-app-` nicht ändern: Andere Apps unter derselben
 github.io-Adresse teilen sich den Speicher.
 

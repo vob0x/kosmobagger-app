@@ -1094,3 +1094,4 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
 .zoomnav{position:absolute;top:50%;margin-top:-28px;width:56px;height:56px;padding:0;border:0;background:none;cursor:pointer;z-index:2;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6))}
 .zoomnav .sym{width:100%;height:100%;margin:0} .zoomnav.prev{left:0} .zoomnav.next{right:0} .zoomnav.next .sym{transform:scaleX(-1)} .zoomnav:active{transform:scale(.9)}
 @media (prefers-reduced-motion:reduce){.zoomcard.fromright,.zoomcard.fromleft{animation:none}}
+#overlay-inner .parents #paShareMsg{min-height:0;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
