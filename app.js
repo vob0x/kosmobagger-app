@@ -1765,7 +1765,7 @@ const TUT = {
 };
 // ================= ELTERNBEREICH =================
 // Nur fuer Erwachsene: Datenschutz, Spielstand sichern, Vorlesen, Regeln. Keine Links nach aussen.
-const APP_VERSION = "84";
+const APP_VERSION = "86";
 const STARTED = new Date().toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });   // zeigt, ob die App im Hintergrund weiterlief
 const Backup = {
   KEYS: ["kb_ach", "kb_wins_m1", "kb_wins_m2", "kb_auto", "kb_tut_seen", "kb_world_seen"],
