@@ -2,9 +2,9 @@
 // Alles CACHE-FIRST: Die App oeffnet sofort, auch wenn das Handy sie im Hintergrund beendet hat.
 // Eine neue Version laedt im Hintergrund und gilt ab dem naechsten Start. Version bei Release erhoehen.
 // Eigener Name: Unter vob0x.github.io liegen mehrere Apps, die sich den Speicher teilen.
-// Stand: ab208ec314e1
+// Stand: 7c6e2140a81c
 const PREFIX = "kosmobagger-app-";
-const CACHE = PREFIX + "v83";
+const CACHE = PREFIX + "v84";
 // Nur EIGENE alte Zwischenspeicher loeschen (bis v76 hiessen sie kosmobagger-v##; das Schwester-Repo nutzt kosmobagger-v2).
 const isOld = k => k !== CACHE && (k.startsWith(PREFIX) || /^kosmobagger-v\d{2,}$/.test(k));
 const ASSETS = [

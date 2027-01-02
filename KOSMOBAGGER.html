@@ -38,6 +38,8 @@
      Spielflaeche/Slots am GROESSTEN -> Handkarten zweitgroesste -> verdeckte Gegnerkarten am kleinsten.
      --sloth ist das Leitmass; Kartenverhaeltnis B:H = 63:88 (~0.716).
      Begrenzt durch Hoehe (2 Slots + Hand + Gegnerhand + Leisten) UND Breite (4 Handkarten). */
+  --k: 1;                    /* Vergroesserung auf Tablets, siehe Ende der Datei */
+  --z: 1;
   --sloth: 240px;                                                                /* Fallback ohne min()/dvh */
   /* Slot (Spielflaeche, GROESSTE): an die Fensterhoehe gekoppelt. Der Abzug (225) und der Teiler (3.5)
      sind AN ECHTEN MESSWERTEN kalibriert (2 Slots + Gegnerhand + Handkarten + Leisten/Labels ~192px Fixkosten),
@@ -1029,33 +1031,27 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
   .modeseg .modepic{width:min(100%,clamp(70px,22vh,130px))}
 }
 
-/* SPIEL im Handy-Querformat: links der Gegner (rot), rechts ich (blau) mit Bauplatz und Hand */
-@media (orientation:landscape) and (max-height:520px){
-  :root{--zone:28vw;--sloth:min(calc(100dvh - 92px),34vw);--cardh:min(calc(100dvh - 190px),19vw)}
-  #table{display:grid;grid-template-columns:var(--zone) var(--zone) minmax(0,1fr);grid-template-rows:72px minmax(0,1fr);gap:0;padding-bottom:0;position:relative}
+/* SPIEL im Querformat, auf Handy und Tablet gleich (--k vergroessert Tablets): links der Gegner (rot), rechts ich (blau) mit Bauplatz und Hand */
+@media (orientation:landscape){
+  :root{--zone:28vw;--sloth:min(calc(100dvh - 92px*var(--k)),34vw);--cardh:min(calc(100dvh - 190px*var(--k)),19vw)}
+  #table{display:grid;grid-template-columns:var(--zone) var(--zone) minmax(0,1fr);grid-template-rows:calc(72px*var(--k)) minmax(0,1fr);gap:0;padding-bottom:0;position:relative}
   #oppArea{grid-area:1/1/3/2;background:linear-gradient(180deg,rgba(150,40,34,.62),rgba(96,22,26,.34));border:0;border-right:4px solid #e2564a} #oppArea .opphand,#sideInfo,.deckpile{display:none}
   /* Zeile 1: Name und Kristalle, Zeile 2: Kanister und Batterien */
   #oppArea .pinfo,#meArea .pinfo{display:grid;grid-template-columns:auto auto 1fr;gap:2px 8px;align-items:center;justify-items:start;padding-right:0}
   .pinfo .pname{grid-area:1/1/2/2} .pinfo .crystals{grid-area:1/2/2/4;margin:0;line-height:1} .pinfo .tank{grid-area:2/1/3/3} .pinfo .batt{grid-area:2/3/3/4}
   /* Punktestand: ein Kristall und eine grosse Zahl */
-  .side .crystals .cell:not(:first-child){display:none} .side .crystals .cell,.side .crystals .cell img{width:28px;height:28px}
+  .side .crystals .cell:not(:first-child){display:none} .side .crystals .cell,.side .crystals .cell img{width:calc(28px*var(--k));height:calc(28px*var(--k))}
   .side .crystals .cell img{filter:drop-shadow(0 0 7px rgba(120,225,255,.9));opacity:1}
-  .side .crystals b{font-size:26px;margin-left:3px}
-  #overlay{padding:6px}
-  body.playing #muteBtn{top:calc(8px + env(safe-area-inset-top));right:calc(68px + env(safe-area-inset-right))}
+  .side .crystals b{font-size:calc(26px*var(--k));margin-left:3px}
+  body.playing #muteBtn{top:calc(8px + env(safe-area-inset-top));right:calc(16px + 52px*var(--k) + env(safe-area-inset-right))}
   #battle{display:contents} .slotlabel{display:none}
   .slot-wrap{justify-content:center;z-index:2} .opp-slot{grid-area:2/1/3/2} .me-slot{grid-area:2/2/3/3}
-  #centerMsg{top:auto;left:var(--zone);bottom:4px;transform:translateX(-50%);z-index:6;font-size:20px;white-space:nowrap;padding:4px 16px;border-radius:999px;background:rgba(8,12,30,.82)}
+  #centerMsg{top:auto;left:var(--zone);bottom:calc(4px*var(--k));transform:translateX(-50%);z-index:6;font-size:calc(20px*var(--k));white-space:nowrap;padding:4px 16px;border-radius:999px;background:rgba(8,12,30,.82)}
   #centerMsg:empty{display:none} #centerMsg.pop{animation:none}
   #meArea{grid-area:1/2/3/4;display:flex;flex-direction:column;justify-content:space-between;border:0;background:linear-gradient(180deg,rgba(36,84,190,.55),rgba(20,44,110,.3))}
   #meArea .mehand{margin-left:var(--zone)}
   #actionbar{left:auto;right:0;width:calc(100vw - 2*var(--zone));transform:none;bottom:calc(var(--cardh) + 20px);flex-wrap:nowrap;max-width:none}
   #actionbar .acthint{display:none}
-  .pbtn,.pbtn.pbig-btn{width:84px;min-height:84px;border-radius:20px;padding:6px}
-  .pbtn .psvg,.pbtn .pbig{width:44px;height:44px}
-  .pbtn.pincome{width:120px;min-height:100px} .pbtn.pincome .pbig.xl{width:70px;height:70px}
-  #overlay-inner{padding:12px 24px} #overlay-inner h2{font-size:22px;margin:0 0 .2em} .incstat{margin:2px 0 8px}
-  .incpick-lbl .pcap span{display:none}
   /* Kampf laeuft hier seitwaerts statt auf und ab */
   #meSlot .card.fight{animation-name:fightL} #oppSlot .card.fight{animation-name:fightR}
   #meSlot .card.through{animation-name:thruL} #oppSlot .card.through{animation-name:thruR}
@@ -1063,6 +1059,15 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
   @keyframes fightR{0%,100%{transform:none}22%{transform:translateX(-10px)}46%,84%{transform:translateX(26px) scale(1.05)}62%{transform:translateX(12px)}}
   @keyframes thruL{0%,100%{transform:none}60%,78%{transform:translateX(-150px) scale(1.05)}}
   @keyframes thruR{0%,100%{transform:none}60%,78%{transform:translateX(150px) scale(1.05)}}
+}
+/* nur Handy quer: wenig Hoehe */
+@media (orientation:landscape) and (max-height:520px){
+  #overlay{padding:6px}
+  .pbtn,.pbtn.pbig-btn{width:84px;min-height:84px;border-radius:20px;padding:6px}
+  .pbtn .psvg,.pbtn .pbig{width:44px;height:44px}
+  .pbtn.pincome{width:120px;min-height:100px} .pbtn.pincome .pbig.xl{width:70px;height:70px}
+  #overlay-inner{padding:12px 24px} #overlay-inner h2{font-size:22px;margin:0 0 .2em} .incstat{margin:2px 0 8px}
+  .incpick-lbl .pcap span{display:none}
 }
 
 /* Wer im System "Bewegung reduzieren" waehlt, bekommt kein Wackeln, Blitzen und Dauerpulsieren */
@@ -1122,6 +1127,29 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
 .zoomnav .sym{width:100%;height:100%;margin:0} .zoomnav.prev{left:0} .zoomnav.next{right:0} .zoomnav.next .sym{transform:scaleX(-1)} .zoomnav:active{transform:scale(.9)}
 @media (prefers-reduced-motion:reduce){.zoomcard.fromright,.zoomcard.fromleft{animation:none}}
 #overlay-inner .parents #paShareMsg{min-height:0;user-select:text;-webkit-user-select:text;overflow-wrap:anywhere}
+
+/* ================= TABLET (iPad): gleiches Bild wie auf dem Handy, nur groesser ================= */
+@media (min-width:700px) and (min-height:600px){
+  :root{--k:1.35;--z:1.2}
+  .menu-box,#overlay-inner,.modal-box{zoom:var(--z)}
+  .zoomscreen{max-height:calc(91vh/var(--z))} .glgrid{max-height:calc(60vh/var(--z))} .zoomcard{height:min(calc(40vh/var(--z)),360px)} .side .crystals{transform-origin:right center}
+  #menuBtn,#muteBtn{width:calc(52px*var(--k));height:calc(52px*var(--k))}
+  #menuBtn .chromeicon,#muteBtn .chromeicon{width:calc(42px*var(--k));height:calc(42px*var(--k))}
+  .side .pname{font-size:calc(13px*var(--k));max-width:none;padding-inline:.8em}
+  .side .res .cell,.side .res .cell img{width:calc(19px*var(--k));height:calc(19px*var(--k))}
+  .acthint{font-size:calc(14px*var(--k))} .acttip{display:none} .slotlabel{font-size:calc(12px*var(--k))}
+  #sideInfo{font-size:calc(14px*var(--k))} .deckpile .dcard{width:calc(46px*var(--k));height:calc(64px*var(--k))} .deckpile b{font-size:calc(12px*var(--k))}
+  .coachtext{font-size:calc(18px*var(--k))} .coachtap{font-size:calc(12.5px*var(--k))}
+  .fsskip{font-size:calc(15px*var(--k))} .fsstart{width:168px;height:168px} .fsstart svg{width:88px;height:88px}
+}
+@media (min-width:800px) and (min-height:740px){:root{--k:1.6;--z:1.22}}
+@media (min-width:800px) and (min-height:1000px){:root{--z:1.4}}
+@media (orientation:portrait) and (min-width:700px) and (min-height:600px){
+  body.playing #muteBtn{top:calc(16px + 52px*var(--k) + env(safe-area-inset-top))}
+  .side .crystals .cell,.side .crystals .cell img{width:calc(18px*var(--k));height:calc(18px*var(--k))} .side .crystals b{font-size:calc(20px*var(--k))}
+  #oppArea .pinfo{padding-right:calc(16px + 52px*var(--k) + env(safe-area-inset-right))}
+  :root{--sloth:min(480px,calc((100dvh - 300px)/3.2))}
+}
 
 </style>
 </head>
@@ -2662,13 +2690,13 @@ tryImg("assets/hero.webp", u => {
 });
 // Menue-Hintergrund: Intro-Video (stumm, Endlosschleife). Fehlt assets/intro.mp4,
 // bleibt einfach das Standbild arena.png stehen.
-let introVid = null;
+let introVid = null, introSrc = "";
 (() => {
   try {
     if (typeof document === "undefined" || typeof document.createElement !== "function") return;
     const wrap = document.createElement("div"); wrap.id = "introwrap";
     const v = document.createElement("video");
-    v.muted = true; v.loop = true; v.autoplay = true; v.playsInline = true; v.preload = "auto";
+    v.muted = true; v.loop = true; v.playsInline = true; v.preload = "auto";
     if (v.setAttribute) { v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); }
     if (v.addEventListener) {
       v.addEventListener("error", () => { if (wrap.remove) wrap.remove(); });
@@ -2677,7 +2705,7 @@ let introVid = null;
       v.addEventListener("loadeddata", () => playIntro());
     }
     if (document.addEventListener) document.addEventListener("pointerdown", () => playIntro(), { once: true });
-    v.src = "assets/intro.mp4";
+    introSrc = "assets/intro.mp4";   // erst nach dem Startfilm laden, sonst bremsen sich zwei Videos
     wrap.appendChild(v);
     const app = $("#app");
     if (app && app.parentNode && app.parentNode.insertBefore) app.parentNode.insertBefore(wrap, app);
@@ -2719,21 +2747,10 @@ const resumed = (() => {
   } catch (e) { clearSave(); return null; }
 })();
 
-// Erster Start pro Sitzung: Intro einmal als Vollbild zeigen, danach uebernimmt der Menue-Hintergrund.
-(() => {
-  try {
-    if (typeof requestAnimationFrame !== "function") return;                 // headless: kein Splash
-    if (typeof sessionStorage !== "undefined" && sessionStorage.getItem("kosmoIntroSeen")) { playIntro(); return; }
-    // Wer kurz weg war, soll den Startfilm nicht noch einmal sehen, auch wenn das Handy die App beendet hat.
-    const ago = Date.now() - (+Store.get("kb_intro") || 0), fresh = ago >= 0 && ago < 12 * 3600e3;
-    try { sessionStorage.setItem("kosmoIntroSeen", "1"); } catch (e) {}
-    if (resumed || fresh) { playIntro(); return; }
-    Store.set("kb_intro", String(Date.now()));
-    playFullscreenVideo("assets/intro.mp4", () => playIntro());
-  } catch (e) {}
-})();
-
-function playIntro() { if (!introVid || !introVid.play) return; const p = introVid.play(); if (p && p.catch) p.catch(() => {}); }
+// Startfilm: bei JEDEM Start der App (nicht beim Zurueckkommen in die laufende App). Der Aufruf steht am Dateiende,
+// weil danach die unterbrochene Partie oder die zuletzt offene Seite weitergeht.
+function playIntro() { if (!introVid || !introVid.play || document.querySelector(".fsvideo:not(.gone)")) return;   // nie neben einem Vollbild-Film
+  if (introSrc) { introVid.src = introSrc; introSrc = ""; } const p = introVid.play(); if (p && p.catch) p.catch(() => {}); }
 function backToMenu() {
   clearSave();
   game = null; acting = false; handHidden = false; TUT.active = false;   // laufende Ablaeufe enden beim naechsten wait()
@@ -3521,13 +3538,21 @@ function playFullscreenVideo(src, onDone, poster) {
   };
   const vis = () => { if (done) return; bump(); if (document.hidden) v.pause(); else if (!waiting) play(); };
   document.addEventListener("visibilitychange", vis);
-  on("ended", end); on("error", end); on("timeupdate", bump); on("playing", bump);
+  // Ladefehler (Netz, Tongeraet kurz belegt): zweimal neu versuchen, dann den Startknopf zeigen. Erst wenn es auch
+  // nach dem Tipp nicht geht, geht es ohne Film weiter.
+  let tries = 0;
+  const again = () => { v.src = src; play(); };
+  on("ended", end); on("error", () => {
+    tries++; if (tries > 3) return end();
+    if (tries === 3) { waiting = true; start.classList.remove("gone"); return; }
+    setTimeout(() => { if (!done) again(); }, 400 * tries);
+  }); on("timeupdate", bump); on("playing", bump);
   v.poster = poster || ""; v.src = src;
   sp.appendChild(v); sp.appendChild(start); sp.appendChild(skip); document.body.appendChild(sp);
   // Keine Abschaltung nach fester Zeit: Puffern darf dauern. Nur wenn 25 s lang nichts weitergeht, endet der Film.
   watchdog = setInterval(() => { if (v.ended || (!waiting && !document.hidden && Date.now() - lastProgress > 25000)) end(); }, 3000);
   skip.addEventListener("click", e => { e.stopPropagation(); end(); });
-  sp.addEventListener("click", () => { if (waiting) play(); });
+  sp.addEventListener("click", () => { if (waiting) { if (v.error) again(); else play(); } });
   play();
 }
 
@@ -3752,7 +3777,7 @@ const TUT = {
 };
 // ================= ELTERNBEREICH =================
 // Nur fuer Erwachsene: Datenschutz, Spielstand sichern, Vorlesen, Regeln. Keine Links nach aussen.
-const APP_VERSION = "83";
+const APP_VERSION = "84";
 const STARTED = new Date().toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });   // zeigt, ob die App im Hintergrund weiterlief
 const Backup = {
   KEYS: ["kb_ach", "kb_wins_m1", "kb_wins_m2", "kb_auto", "kb_tut_seen", "kb_world_seen"],
@@ -3844,10 +3869,13 @@ if ($("#videoBtn")) $("#videoBtn").addEventListener("click", () => { Snd.resume(
 if ($("#achBtn")) $("#achBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); showAchievements(); });
 if ($("#glossyBtn")) $("#glossyBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); showGlossy(); });
 refreshGlossy();   // beim Start einmal aus den gespeicherten Erfolgen berechnen
-if (resumed) { game = resumed; openTable(); }   // unterbrochene Partie geht direkt weiter
-else if (!document.querySelector(".fsvideo")) reopenView();
-// Beim allerersten Start das Tutorial anbieten (sobald das Menue sichtbar ist).
-if (!TUT.seen()) setTimeout(() => { if ($("#menu") && !$("#menu").classList.contains("hidden") && (!ov || ov.classList.contains("hidden"))) TUT.offer(); }, 2200);
+function afterStartFilm() {
+  if (resumed) { game = resumed; openTable(); return; }   // unterbrochene Partie geht weiter
+  playIntro(); reopenView();
+  // Beim allerersten Start das Tutorial anbieten (sobald das Menue sichtbar ist).
+  if (!TUT.seen()) setTimeout(() => { if ($("#menu") && !$("#menu").classList.contains("hidden") && (!ov || ov.classList.contains("hidden"))) TUT.offer(); }, 600);
+}
+playFullscreenVideo("assets/intro.mp4", afterStartFilm);
 </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // Browser-Test: spielt die App in Chromium durch und prueft die Ablaeufe, die frueher Fehler hatten.
 //   npm i --no-save playwright && npx playwright install chromium && node test_e2e.mjs
 // Optional: CHROME=/pfad/zu/chrome, SHOTS=/ordner (Bildschirmfotos)
-import http from "http"; import fs from "fs"; import path from "path"; import { createRequire } from "module";
+import http from "http"; import fs from "fs"; import path from "path"; import { createRequire } from "module"; import { AsyncLocalStorage } from "async_hooks";
 const { chromium } = createRequire(process.env.PW_FROM || import.meta.url)("playwright");
 const ROOT = path.dirname(new URL(import.meta.url).pathname), SHOTS = process.env.SHOTS;
 const TYPES = { html: "text/html", js: "text/javascript", css: "text/css", webp: "image/webp", png: "image/png", jpg: "image/jpeg", mp4: "video/mp4", wav: "audio/wav", woff2: "font/woff2", webmanifest: "application/manifest+json" };
@@ -17,13 +17,16 @@ const browser = await chromium.launch({ executablePath: process.env.CHROME || un
 let fails = 0;
 const ok = (c, m) => { console.log((c ? "  ok   " : "  FAIL ") + m); if (!c) fails++; };
 const errs = [];
+const lauf = new AsyncLocalStorage();   // merkt je Test seine Fenster, damit sie danach geschlossen werden
 
 // fast: Pausen kuerzen. window.__said: abgespielte Aufnahmen. window.__ersatz: Saetze, fuer die nur die Geraetestimme blieb (darf es nicht geben).
 async function open({ w = 390, h = 844, fast = false, seen = true, store = {}, sw = false, slowVideo = false } = {}) {
-  const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, serviceWorkers: sw ? "allow" : "block" });
+  const c = await browser.newContext({ viewport: { width: w, height: h }, hasTouch: true, serviceWorkers: sw ? "allow" : "block" }); lauf.getStore()?.push(c);
   await c.addInitScript(({ fast, seen, store }) => {
-    if (!sessionStorage.getItem("t")) { sessionStorage.setItem("t", "1"); if (seen) { localStorage.setItem("kb_tut_seen", "1"); sessionStorage.setItem("kosmoIntroSeen", "1"); } for (const k in store) localStorage.setItem(k, store[k]); }
+    if (!sessionStorage.getItem("t")) { sessionStorage.setItem("t", "1"); if (seen) { localStorage.setItem("kb_tut_seen", "1"); localStorage.setItem("__ohneFilm", "1"); } for (const k in store) localStorage.setItem(k, store[k]); }
     if (fast) { const o = window.setTimeout; window.setTimeout = (f, t, ...a) => o(f, Math.min(t || 0, 30), ...a); }
+    // Die meisten Tests brauchen den Startfilm nicht: gleich ueberspringen
+    if (localStorage.getItem("__ohneFilm") && !localStorage.getItem("__mitFilm")) new MutationObserver((m, o) => { const b = document.querySelector(".fsskip"); if (b) { o.disconnect(); b.click(); const f = document.querySelector(".fsvideo"); if (f) f.style.display = "none"; } }).observe(document, { childList: true, subtree: true });
     window.__said = []; window.__ersatz = [];
     const play = HTMLMediaElement.prototype.play;
     HTMLMediaElement.prototype.play = function () { const m = /assets\/voice\/(.+)$/.exec(this.src); if (m && m[1] !== "still.mp3") window.__said.push(m[1]); return play.call(this); };
@@ -98,6 +101,33 @@ const T = {
     await p.click(".fsskip"); await p.waitForTimeout(600); await p.click("#tofferNo"); await p.waitForTimeout(200);
     await p.click("#videoBtn"); await p.waitForTimeout(700); const c = await st(); ok(c.laut && c.laeuft && !(await p.isVisible(".fsstart")), "weitere Filme starten sofort mit Ton");
   },
+  async "Startfilm bei jedem Start"() {
+    const p = await open(); await p.click("#startBtn"); await income(p); await p.waitForSelector(".psave"); await p.evaluate(() => localStorage.setItem("__mitFilm", "1"));
+    for (const art of ["neue Sitzung", "gleiche Sitzung"]) {
+      let q = p; if (art === "neue Sitzung") { q = await p.context().newPage(); await q.addInitScript(() => { sessionStorage.setItem("t", "1"); }); await q.goto(URL0); } else await p.reload();
+      await q.waitForSelector(".fsvideo video"); await q.waitForTimeout(500);
+      ok(await q.$eval(".fsvideo video", v => /intro/.test(v.src) && !v.muted) && !(await q.evaluate(() => document.body.classList.contains("playing"))), art + ": Film mit Ton, Partie wartet");
+      await q.click(".fsskip"); await q.waitForSelector(".psave", { state: "visible" }); ok(true, art + ": danach geht die Partie weiter"); if (q !== p) await q.close();
+    }
+    const r = await open({ seen: false, store: { kb_tut_seen: "1" } }); await r.waitForSelector(".fsvideo"); if (await r.isVisible(".fsstart")) await r.click(".fsstart");
+    await r.waitForSelector(".fsvideo", { state: "detached", timeout: 25000 }); await r.waitForTimeout(600);
+    ok(await r.isVisible("#startBtn") && await r.$eval("#introwrap video", v => !v.paused && v.muted), "Film laeuft ganz durch, dann Menue mit stummem Hintergrund");
+  },
+  async "Startfilm trotz Ladefehler"() {
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, serviceWorkers: "block" }); const p = await c.newPage(); let n = 0;
+    await p.route("**/assets/intro.mp4", r => n++ ? r.continue() : r.abort()); await p.goto(URL0); await p.waitForTimeout(1800);
+    ok(n > 1 && await p.$eval(".fsvideo video", v => v.readyState >= 2 && !v.error), "Startfilm wird nach einem Ladefehler neu geladen");
+  },
+  async "Tablet sieht aus wie das Handy"() {
+    await Promise.all([[1180, 820], [820, 1180], [1024, 768], [1133, 744], [744, 1133], [1366, 1024], [1024, 1366]].map(async ([w, h]) => {
+      const p = await open({ w, h }); const klein = await p.$$eval(".menu-box button", (es, H) => { const b = es.map(e => e.getBoundingClientRect()); return b.every(r => r.top >= 0 && r.bottom <= H && r.height >= 40) && document.querySelector(".menu-box").getBoundingClientRect().bottom <= H + 1; }, h);
+      await p.click("#startBtn"); await income(p); await p.waitForSelector(".psave"); await p.waitForTimeout(900);
+      const r = await p.evaluate(() => { const q = s => document.querySelector(s).getBoundingClientRect(), W = innerWidth, H = innerHeight, me = q("#meSlot"), op = q("#oppSlot"), hit = (a, b) => a.left < b.right - 2 && b.left < a.right - 2 && a.top < b.bottom - 2 && b.top < a.bottom - 2;
+        const hand = [...document.querySelectorAll("#meArea .mehand .card")].map(e => e.getBoundingClientRect()), knopf = q(".psave"), score = q("#oppArea .crystals b"), mine = q("#meArea .crystals b"), home = q("#menuBtn"), mute = q("#muteBtn");
+        return { seite: op.right <= me.left + 1, drin: hand.every(c => c.left >= -8 && c.right <= W + 8 && c.top >= 0 && c.bottom <= H + 14), frei: !hand.some(c => hit(c, me) || hit(c, knopf)) && !hit(score, home) && !hit(score, mute) && !hit(mine, home) && !hit(mine, mute) && !hit(me, op), score: score.height }; });
+      ok(klein && r.drin && r.frei && r.score >= 24 && r.seite === w > h, `${w}x${h}: ${JSON.stringify({ menue: klein, ...r })}`); await p.shot(`tablet-${w}`); await p.context().close();
+    }));
+  },
   async "Ergebnis im Querformat ohne Scrollen"() {
     await Promise.all([[844, 390], [667, 375], [740, 320]].map(async ([w, h]) => {
       const p = await open({ fast: true, w, h, store: { kb_cfg: '{"target":3}' } }); await p.click("#startBtn"); await playOut(p, true); await p.waitForTimeout(200);
@@ -120,7 +150,7 @@ const T = {
     await p.reload(); await p.waitForTimeout(500); ok(await p.evaluate(async () => !window.__same && !window.kbUpdateWaiting), "neue Version gilt ab dem naechsten Start");
     ok(await p.evaluate(() => caches.has("zeiterfassung-v3")), "Speicher anderer Apps bleibt unberuehrt");
     await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(600); await p.click("#startBtn"); ok(await p.isVisible("#inFuel"), "ohne Internet spielbar");
-    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v83"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
+    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v84"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
   },
   async "Uebungsrunde: das Kind spielt selbst"() {
     for (const k of ["tinBat", "tinFuel"]) {
@@ -159,8 +189,8 @@ const T = {
     await p.waitForTimeout(400); await p.shot("blaettern"); await swipe(260, 90); ok(await name() === "Radlader", "nach links wischen zeigt die naechste Karte");
     await swipe(120, 300); await swipe(120, 300); ok(await name() === "Schaufel-Helfer", "nach rechts wischen zeigt die vorige"); await swipe(200, 180); ok(await name() === "Schaufel-Helfer", "kleiner Wackler blaettert nicht");
     await p.click("#zoomPrev"); ok(await name() === "Monster-Truck", "Pfeil blaettert, vor der ersten kommt die letzte");
-    await p.evaluate(() => sessionStorage.clear()); await p.evaluate(() => { sessionStorage.setItem("t", "1"); localStorage.setItem("kb_intro", String(Date.now())); }); await p.reload(); await p.waitForTimeout(400);
-    ok(await p.isVisible(".zoomname") && await name() === "Monster-Truck" && !(await p.$(".fsskip")), "nach Neustart wieder dieselbe Karte");
+    await p.evaluate(() => sessionStorage.clear()); await p.evaluate(() => { sessionStorage.setItem("t", "1"); }); await p.reload(); await p.waitForTimeout(400);
+    ok(await p.isVisible(".zoomname") && await name() === "Monster-Truck", "nach Neustart wieder dieselbe Karte");
     await p.click("#zoomClose"); ok(await p.evaluate(() => { const c = document.querySelector('.glcell[data-id="TRK-5"]').getBoundingClientRect(), g = document.querySelector(".glgrid").getBoundingClientRect(); return c.top >= g.top - 2 && c.bottom <= g.bottom + 2; }), "Uebersicht steht bei dieser Karte");
     await p.click("#glClose"); await p.reload(); await p.waitForTimeout(300); ok(!(await p.isVisible("#overlay")), "geschlossene Seite bleibt zu");
     const q = await open({ w: 740, h: 360 }); await q.click("#glossyBtn"); await q.click('.glcell[data-id="BAU-1"]'); await q.waitForTimeout(400); await q.shot("blaettern-quer");
@@ -173,13 +203,13 @@ const T = {
     for (let i = 0; i < 2; i++) { await income(p); await p.waitForSelector(".psave"); await p.click(".psave"); await p.waitForSelector("#inFuel", { state: "visible", timeout: 20000 }); }
     const a = await state(p), cards = await p.$$eval("#meArea .handcard .card", e => e.map(x => x.style.backgroundImage).join());
     p = await kill(p); await p.shot("fortgesetzt");
-    ok(!(await p.$(".fsskip")) && !(await p.isVisible("#startBtn")) && await p.isVisible("#inFuel"), "ohne Startfilm direkt zurueck am Tisch");
+    ok(!(await p.isVisible("#startBtn")) && await p.isVisible("#inFuel"), "direkt zurueck am Tisch");
     ok(await state(p) === a && JSON.parse(a).round === 3 && await p.$$eval("#meArea .handcard .card", e => e.map(x => x.style.backgroundImage).join()) === cards, "Runde, Punkte und Karten wie vorher");
     await income(p); await p.waitForSelector(".psave"); p = await kill(p);
     ok(await p.isVisible(".psave") && !(await p.isVisible("#inFuel")), "schon genommenes Einkommen gibt es nicht doppelt");
     await p.click(".psave"); await p.waitForTimeout(900); p = await kill(p); ok(await playOut(p, true), "auch nach Abbruch beim Aufdecken spielbar bis zum Ende");
     const games = await p.evaluate(() => JSON.parse(localStorage.kb_ach).games); p = await kill(p);
-    ok(await p.isVisible("#startBtn") && !(await p.$(".fsskip")) && games === 1 && await p.evaluate(() => JSON.parse(localStorage.kb_ach).games) === 1, "fertige Partie zaehlt einmal, danach Menue");
+    ok(await p.isVisible("#startBtn") && games === 1 && await p.evaluate(() => JSON.parse(localStorage.kb_ach).games) === 1, "fertige Partie zaehlt einmal, danach Menue");
     await p.click("#startBtn"); await income(p); await p.click("#menuBtn"); await p.click("#mbLeave"); p = await kill(p); ok(await p.isVisible("#startBtn"), "verlassene Partie bleibt weg");
     await p.evaluate(s => { const g = JSON.parse(s); g.players[0].crystals = 99; localStorage.kb_game = JSON.stringify({ v: 1, t: Date.now(), ui: { mode: "ai", modules: g.opts.modules, ai: "auto" }, g }); }, a); p = await kill(p);
     ok(await p.isVisible("#startBtn") && await p.evaluate(() => !localStorage.kb_game), "kaputter Spielstand wird verworfen");
@@ -219,6 +249,14 @@ const T = {
   },
 };
 const only = process.argv[2];
-await Promise.all(Object.entries(T).filter(([n]) => !only || n.includes(only)).map(async ([n, f]) => { try { await f(); } catch (e) { ok(false, `${n}: ${String(e.message).split("\n").slice(0, 3).join(" | ")}`); } }));
+// Hoechstens 6 Tests gleichzeitig: Sonst geht dem Rechner das Tongeraet aus, und Filme brechen ab.
+const queue = Object.entries(T).filter(([n]) => !only || n.includes(only));
+await Promise.all(Array.from({ length: 6 }, async () => {
+  for (let t; (t = queue.shift());) {
+    const [n, f] = t, offen = [];
+    await lauf.run(offen, async () => { try { await f(); } catch (e) { ok(false, `${n}: ${String(e.message).split("\n").slice(0, 3).join(" | ")}`); } });
+    await Promise.all(offen.map(c => c.close().catch(() => {})));
+  }
+}));
 const real = errs.filter(e => !/Failed to load resource|ERR_INTERNET/.test(e)); ok(!real.length, "keine Fehler in der Konsole" + (real.length ? ": " + [...new Set(real)].slice(0, 4).join(" || ") : ""));
 await browser.close(); srv.close(); console.log(fails ? `\n${fails} FEHLER` : "\nAlle Browser-Tests bestanden."); process.exit(fails ? 1 : 0);
