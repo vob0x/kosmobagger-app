@@ -1,8 +1,10 @@
 // KOSMOBAGGER PWA Service-Worker.
-// App-Shell NETWORK-FIRST (online aktuell), Medien CACHE-FIRST (offline). Version bei Release erhoehen.
+// Alles CACHE-FIRST: Die App oeffnet sofort, auch wenn das Handy sie im Hintergrund beendet hat.
+// Eine neue Version laedt im Hintergrund und gilt ab dem naechsten Start. Version bei Release erhoehen.
 // Eigener Name: Unter vob0x.github.io liegen mehrere Apps, die sich den Speicher teilen.
+// Stand: 618a99862173
 const PREFIX = "kosmobagger-app-";
-const CACHE = PREFIX + "v81";
+const CACHE = PREFIX + "v82";
 // Nur EIGENE alte Zwischenspeicher loeschen (bis v76 hiessen sie kosmobagger-v##; das Schwester-Repo nutzt kosmobagger-v2).
 const isOld = k => k !== CACHE && (k.startsWith(PREFIX) || /^kosmobagger-v\d{2,}$/.test(k));
 const ASSETS = [
@@ -181,6 +183,7 @@ const ASSETS = [
   "assets/sfx/tick.wav",
   "assets/sfx/win.wav"
 ];
+const MEDIA = /\.(png|jpe?g|webp|gif|svg|wav|mp3|ogg|mp4|webm|woff2?)$/i;
 // Nur gute, eigene Antworten merken (keine Fehlerseiten).
 const keep = (req, res) => { if (res.ok && res.status === 200 && res.type === "basic") { const c = res.clone(); caches.open(CACHE).then(ca => ca.put(req, c)).catch(() => {}); } };
 const fromCache = (r, o) => caches.open(CACHE).then(c => c.match(r, o));
@@ -189,7 +192,9 @@ const fromCache = (r, o) => caches.open(CACHE).then(c => c.match(r, o));
 self.addEventListener("install", e => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    await Promise.allSettled(ASSETS.map(a => c.add(new Request(a, { cache: "no-cache" }))));   // add pro Asset, Fehler egal
+    const add = a => c.add(new Request(a, { cache: "no-cache" }));
+    await Promise.all(ASSETS.filter(a => !MEDIA.test(a)).map(add));          // Programm: nur vollstaendig, sonst bleibt die alte Version
+    await Promise.allSettled(ASSETS.filter(a => MEDIA.test(a)).map(add));    // Bilder, Ton, Film: Fehler egal
     await self.skipWaiting();
   })());
 });
@@ -225,10 +230,7 @@ self.addEventListener("fetch", e => {
     return;
   }
 
-  const isMedia = /\.(png|jpe?g|webp|gif|svg|wav|mp3|ogg|mp4|webm|woff2?)$/i.test(new URL(req.url).pathname);
-  if (isMedia) {
-    e.respondWith(fromCache(req).then(hit => hit || fetch(req).then(res => { keep(req, res); return res; })));
-  } else {
-    e.respondWith(fetch(req).then(res => { keep(req, res); return res; }).catch(() => fromCache(req).then(hit => hit || (req.mode === "navigate" ? fromCache("index.html") : undefined))));
-  }
+  if (new URL(req.url).origin !== self.location.origin) return;
+  const nav = req.mode === "navigate" && /\/(index\.html)?$/.test(new URL(req.url).pathname);
+  e.respondWith(fromCache(nav ? "index.html" : req).then(hit => hit || fetch(req).then(res => { keep(req, res); return res; })));
 });

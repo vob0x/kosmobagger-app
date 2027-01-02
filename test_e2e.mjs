@@ -116,10 +116,11 @@ const T = {
     await p.click("#startBtn"); await p.evaluate(() => { window.__same = 1; }); swSuffix = "\n// neu";
     await p.evaluate(() => navigator.serviceWorker.getRegistration().then(r => r.update())); await p.waitForFunction(() => window.kbUpdateWaiting, null, { timeout: 25000 });
     ok(await p.evaluate(() => window.__same) === 1 && await p.isVisible("#inFuel"), "Partie laeuft weiter");
-    await p.click("#menuBtn"); await Promise.all([p.waitForNavigation(), p.click("#mbLeave")]); ok(await p.evaluate(() => !window.__same), "neue Version im Menue geladen");
+    await p.click("#menuBtn"); await p.click("#mbLeave"); await p.waitForTimeout(700); ok(await p.evaluate(() => window.__same) === 1, "auch im Menue laedt die App nicht von selbst neu");
+    await p.reload(); await p.waitForTimeout(500); ok(await p.evaluate(async () => !window.__same && !window.kbUpdateWaiting), "neue Version gilt ab dem naechsten Start");
     ok(await p.evaluate(() => caches.has("zeiterfassung-v3")), "Speicher anderer Apps bleibt unberuehrt");
     await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(600); await p.click("#startBtn"); ok(await p.isVisible("#inFuel"), "ohne Internet spielbar");
-    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v81"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
+    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v82"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
   },
   async "Uebungsrunde: das Kind spielt selbst"() {
     for (const k of ["tinBat", "tinFuel"]) {
@@ -150,6 +151,19 @@ const T = {
     for (let i = 0; i < 2; i++) { await p.click("#againBtn"); await p.waitForSelector("#againBtn", { state: "detached" }).catch(() => {}); await playOut(p, false); await p.waitForTimeout(150); }
     await p.shot("geschenk"); ok(!!(await p.$(".giftbox.open")), "3. Partie schenkt eine Glanzkarte");
     ok(await p.evaluate(() => JSON.parse(localStorage.kb_ach).gifts.length) === 1, "Geschenk gespeichert");
+  },
+  async "Glanzkarten durchblaettern"() {
+    const p = await open({ store: { kb_ach: '{"unlocked":{"first":1}}' } }); await p.click("#glossyBtn"); await p.click('.glcell[data-id="BAU-2"]');
+    const name = () => p.innerText(".zoomname"); const swipe = async (from, to, y = 250) => { const c = await p.context().newCDPSession(p); const t = (type, x) => c.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+      await t("touchStart", from); for (let i = 1; i <= 6; i++) await t("touchMove", from + (to - from) * i / 6); await t("touchEnd"); await p.waitForTimeout(350); };
+    await p.waitForTimeout(400); await p.shot("blaettern"); await swipe(260, 90); ok(await name() === "Radlader", "nach links wischen zeigt die naechste Karte");
+    await swipe(120, 300); await swipe(120, 300); ok(await name() === "Schaufel-Helfer", "nach rechts wischen zeigt die vorige"); await swipe(200, 180); ok(await name() === "Schaufel-Helfer", "kleiner Wackler blaettert nicht");
+    await p.click("#zoomPrev"); ok(await name() === "Monster-Truck", "Pfeil blaettert, vor der ersten kommt die letzte");
+    await p.evaluate(() => sessionStorage.clear()); await p.evaluate(() => { sessionStorage.setItem("t", "1"); localStorage.setItem("kb_intro", String(Date.now())); }); await p.reload(); await p.waitForTimeout(400);
+    ok(await p.isVisible(".zoomname") && await name() === "Monster-Truck" && !(await p.$(".fsskip")), "nach Neustart wieder dieselbe Karte");
+    await p.click("#zoomClose"); ok(await p.evaluate(() => { const c = document.querySelector('.glcell[data-id="TRK-5"]').getBoundingClientRect(), g = document.querySelector(".glgrid").getBoundingClientRect(); return c.top >= g.top - 2 && c.bottom <= g.bottom + 2; }), "Uebersicht steht bei dieser Karte");
+    await p.click("#glClose"); await p.reload(); await p.waitForTimeout(300); ok(!(await p.isVisible("#overlay")), "geschlossene Seite bleibt zu");
+    const q = await open({ w: 740, h: 360 }); await q.click("#glossyBtn"); await q.click('.glcell[data-id="BAU-1"]'); await q.waitForTimeout(400); await q.shot("blaettern-quer");
   },
   async "Partie geht nach Beenden im Hintergrund weiter"() {
     // Handy beendet die App: gleicher Speicher, aber neue Sitzung (sessionStorage leer)
