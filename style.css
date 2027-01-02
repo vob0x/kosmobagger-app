@@ -1084,3 +1084,13 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
   .resextra .achpop{flex-direction:column;justify-content:center;width:76px;margin:0;padding:2px;gap:1px;text-align:center}
   .resextra .achpop .achmedal{width:34px;height:34px} .resextra .acht b{font-size:10px;line-height:1.1} .resextra .acht span{display:none}
 }
+
+/* Karten durchblaettern: wischen oder Pfeile */
+.zoomscreen{touch-action:pan-y;user-select:none;-webkit-user-select:none;overflow-x:hidden;width:min(480px,calc(92vw - 66px))}
+.zoomstage{position:relative;flex:0 0 auto;width:100%;display:flex;justify-content:center;padding:6px 0}
+.zoomcard{transition:transform .18s}
+.zoomcard.fromright{animation:zoomR .24s ease-out} .zoomcard.fromleft{animation:zoomL .24s ease-out}
+@keyframes zoomR{from{transform:translateX(70%) rotate(6deg);opacity:0}} @keyframes zoomL{from{transform:translateX(-70%) rotate(-6deg);opacity:0}}
+.zoomnav{position:absolute;top:50%;margin-top:-28px;width:56px;height:56px;padding:0;border:0;background:none;cursor:pointer;z-index:2;filter:drop-shadow(0 3px 6px rgba(0,0,0,.6))}
+.zoomnav .sym{width:100%;height:100%;margin:0} .zoomnav.prev{left:0} .zoomnav.next{right:0} .zoomnav.next .sym{transform:scaleX(-1)} .zoomnav:active{transform:scale(.9)}
+@media (prefers-reduced-motion:reduce){.zoomcard.fromright,.zoomcard.fromleft{animation:none}}

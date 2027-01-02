@@ -489,6 +489,7 @@ function showAchievements() {
   showOverlay(`<div class="achscreen"><h2>${sym("pokal")} Erfolge <small>${Ach.count()}/${Ach.all().length}</small></h2>`
     + `<div class="achgrid">${cells}</div>`
     + `<button class="big" id="achClose">Zurück</button></div>`);
+  setView("erfolge");
   const c = $("#achClose"); if (c) c.onclick = () => { Snd.click(); hideOverlay(); };
 }
 
@@ -547,20 +548,46 @@ const WORLD_IDX = { BAU: 0, KOSMOS: 1, TECHNIK: 2, TRUCKS: 3 };
 const MACHINES_SORTED = MACHINES.slice().sort((a, b) => (WORLD_IDX[a.world] - WORLD_IDX[b.world]) || (a.kraft - b.kraft));
 function machineById(id) { return MACHINES.find(m => m.id === id); }
 // Karte gross betrachten (+ Bio). Freigeschaltete glänzen, gesperrte zeigen den nötigen Erfolg.
-function showCardZoom(id) {
+function showCardZoom(id, dir = 0) {
   const m = machineById(id); if (!m) return;
   const on = glossyIds.has(id);
   const foil = on ? '<div class="foil"></div><div class="foilsheen"></div>' : "";
   const lock = on ? "" : `<div class="zoomlock">${sym("schloss")} Freispielen: ${glossyUnlockLabel(id)}</div>`;
   showOverlay(`<div class="zoomscreen">`
-    + `<div class="zoomcard${on ? " glossy" : ""}" style="background-image:url('${m.img}')">${foil}</div>`
+    + `<div class="zoomstage"><div class="zoomcard${on ? " glossy" : ""}${dir ? (dir > 0 ? " fromright" : " fromleft") : ""}" style="background-image:url('${m.img}')">${foil}</div>`
+    + `<button class="zoomnav prev" id="zoomPrev" aria-label="Vorige Karte">${sym("zurueck")}</button><button class="zoomnav next" id="zoomNext" aria-label="Nächste Karte">${sym("zurueck")}</button></div>`
     + `<h2 class="zoomname">${m.name}</h2>`
     + sayBtn(bioText(m))
     + `<p class="zoombio">${BIO[id] || ""}</p>${lock}`
     + `<button class="big" id="zoomClose">Zurück</button></div>`);
-  const c = $("#zoomClose"); if (c) c.onclick = () => { Voice.stop(); Snd.click(); showGlossy(); };
+  const c = $("#zoomClose"); if (c) c.onclick = () => { Voice.stop(); Snd.click(); showGlossy(id); };
+  setView(id);
+  // Blaettern: wischen, Pfeile antippen oder Pfeiltasten. Nach der letzten Karte kommt wieder die erste.
+  const all = MACHINES_SORTED, at = all.findIndex(x => x.id === id), to = d => all[(at + d + all.length) % all.length];
+  const go = d => { Voice.stop(); Snd.click(); showCardZoom(to(d).id, d); };
+  for (const d of [-1, 1]) tryImg(to(d).img, () => {});            // Nachbarn vorladen, damit nichts nachzieht
+  if ($("#zoomPrev")) { $("#zoomPrev").onclick = () => go(-1); $("#zoomNext").onclick = () => go(1); }
+  const scr = ovi.querySelector && ovi.querySelector(".zoomscreen"); if (!scr || !scr.addEventListener) return;
+  const card = scr.querySelector(".zoomcard"); let x0 = null, y0 = 0, dx = 0, pid = null;
+  scr.addEventListener("pointerdown", e => { if (pid !== null || (e.target.closest && e.target.closest("button"))) return; pid = e.pointerId; x0 = e.clientX; y0 = e.clientY; dx = 0; });
+  scr.addEventListener("pointermove", e => {
+    if (e.pointerId !== pid) return;
+    const d = e.clientX - x0; if (!dx && (Math.abs(d) < 8 || Math.abs(d) < Math.abs(e.clientY - y0))) return;
+    if (!dx) { try { scr.setPointerCapture(pid); } catch (err) {} card.classList.remove("fromleft", "fromright"); }
+    dx = d || 1; card.style.transform = `translateX(${dx}px) rotate(${dx / 30}deg)`;
+  });
+  const up = e => {
+    if (e.pointerId !== pid) return; pid = null;
+    if (e.type === "pointerup" && Math.abs(dx) > 45) return go(dx < 0 ? 1 : -1);
+    card.style.transform = "";
+  };
+  scr.addEventListener("pointerup", up); scr.addEventListener("pointercancel", up);
 }
-function showGlossy() {
+if (document.addEventListener) document.addEventListener("keydown", e => {
+  const b = e.key === "ArrowLeft" ? $("#zoomPrev") : e.key === "ArrowRight" ? $("#zoomNext") : null;
+  if (b && !ov.classList.contains("hidden")) b.click();
+});
+function showGlossy(at) {
   refreshGlossy();
   const have = MACHINES.filter(m => glossyIds.has(m.id)).length;
   const cells = MACHINES_SORTED.map(m => {
@@ -574,6 +601,8 @@ function showGlossy() {
     + `<p class="glhint">${sym("geschenk")} Jede 3. Partie schenkt dir eine Glanzkarte. Tippe eine Karte an!</p>`
     + `<div class="glgrid">${cells}</div><button class="big" id="glClose">Zurück</button></div>`);
   $$("#overlay .glcell").forEach(el => el.addEventListener("click", () => { Snd.click(); showCardZoom(el.dataset.id); }));
+  setView("karten");
+  const was = at && $(`#overlay .glcell[data-id="${at}"]`); if (was && was.scrollIntoView) was.scrollIntoView({ block: "center" });   // dort weiter, wo man war
   const c = $("#glClose"); if (c) c.onclick = () => { Snd.click(); hideOverlay(); };
 }
 
@@ -731,7 +760,6 @@ function backToMenu() {
   document.querySelectorAll(".confetti,.coach,.coachring,.coachhand").forEach(n => n.remove());
   Coach.clear();
   applyProgression();   // Freischaltungen im Menue aktualisieren
-  if (typeof window !== "undefined" && window.kbUpdateWaiting) { location.reload(); return; }   // neue Version erst jetzt laden
   playIntro();
 }
 // Mitten im Spiel nicht versehentlich alles verlieren -> kurze Rueckfrage.
@@ -845,8 +873,22 @@ function deckStack(n) {
 
 // ---------- Overlay-Helfer ----------
 const ov = $("#overlay"), ovi = $("#overlay-inner");
-function showOverlay(html) { ovi.innerHTML = html; ov.classList.remove("hidden"); }
-function hideOverlay() { ov.classList.add("hidden"); }
+function showOverlay(html) { setView(""); ovi.innerHTML = html; ov.classList.remove("hidden"); }
+function hideOverlay() { setView(""); ov.classList.add("hidden"); }
+// Offene Seite des Menues merken: Beendet das Handy die App, oeffnet sie wieder dort (30 Minuten lang).
+function setView(v) { if (v) Store.set("kb_view", JSON.stringify({ t: Date.now(), v })); else try { localStorage.removeItem("kb_view"); } catch (e) {} }
+function reopenView() {
+  try {
+    const s = JSON.parse(Store.get("kb_view", "null")), age = s ? Date.now() - s.t : -1;
+    if (!(age >= 0 && age < 30 * 60e3)) return setView("");
+    if (s.v === "erfolge") showAchievements(); else if (s.v === "karten") showGlossy(); else if (machineById(s.v)) showCardZoom(s.v); else setView("");
+  } catch (e) { setView(""); }
+}
+// Im Hintergrund ruht alles Bewegte: spart Akku und Speicher, und das Handy beendet die App seltener.
+if (document.addEventListener) document.addEventListener("visibilitychange", () => {
+  if (document.hidden) { if (introVid && introVid.pause) introVid.pause(); if (!ov.classList.contains("hidden") && Store.get("kb_view")) setView(JSON.parse(Store.get("kb_view")).v); }
+  else if (!document.body.classList.contains("playing") && !document.querySelector(".fsvideo")) playIntro();
+});
 
 // ---------- Rendering ----------
 function cardEl(card, { back = false, small = false } = {}) {
@@ -1485,7 +1527,7 @@ function playFullscreenVideo(src, onDone, poster) {
   let done = false, waiting = false, watchdog = 0, lastProgress = Date.now();
   const bump = () => { lastProgress = Date.now(); };
   const end = () => {
-    if (done) return; done = true; clearInterval(watchdog); off.forEach(([ev, f]) => v.removeEventListener(ev, f));
+    if (done) return; done = true; clearInterval(watchdog); document.removeEventListener("visibilitychange", vis); off.forEach(([ev, f]) => v.removeEventListener(ev, f));
     v.pause(); sp.classList.add("gone"); setTimeout(() => sp.remove(), 450); go();
   };
   const play = () => {
@@ -1493,11 +1535,13 @@ function playFullscreenVideo(src, onDone, poster) {
     if (p && p.then) p.then(() => { waiting = false; bump(); filmFree = filmFree || !v.muted; start.classList.add("gone"); })
       .catch(e => { if (!done && e && e.name === "NotAllowedError") { waiting = true; start.classList.remove("gone"); } });
   };
+  const vis = () => { if (done) return; bump(); if (document.hidden) v.pause(); else if (!waiting) play(); };
+  document.addEventListener("visibilitychange", vis);
   on("ended", end); on("error", end); on("timeupdate", bump); on("playing", bump);
   v.poster = poster || ""; v.src = src;
   sp.appendChild(v); sp.appendChild(start); sp.appendChild(skip); document.body.appendChild(sp);
   // Keine Abschaltung nach fester Zeit: Puffern darf dauern. Nur wenn 25 s lang nichts weitergeht, endet der Film.
-  watchdog = setInterval(() => { if (v.ended || (!waiting && Date.now() - lastProgress > 25000)) end(); }, 3000);
+  watchdog = setInterval(() => { if (v.ended || (!waiting && !document.hidden && Date.now() - lastProgress > 25000)) end(); }, 3000);
   skip.addEventListener("click", e => { e.stopPropagation(); end(); });
   sp.addEventListener("click", () => { if (waiting) play(); });
   play();
@@ -1724,7 +1768,8 @@ const TUT = {
 };
 // ================= ELTERNBEREICH =================
 // Nur fuer Erwachsene: Datenschutz, Spielstand sichern, Vorlesen, Regeln. Keine Links nach aussen.
-const APP_VERSION = "81";
+const APP_VERSION = "82";
+const STARTED = new Date().toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });   // zeigt, ob die App im Hintergrund weiterlief
 const Backup = {
   KEYS: ["kb_ach", "kb_wins_m1", "kb_wins_m2", "kb_auto", "kb_tut_seen", "kb_world_seen"],
   make() {
@@ -1776,7 +1821,8 @@ function showParents() {
     <h3>Mehr</h3>
     <button class="big ghostbtn" id="paRules">${sym("buch")} Alle Regeln</button>
     <button class="big ghostbtn" id="paReset">Alles zurücksetzen</button>
-    <p class="pver">Version ${APP_VERSION}</p>
+    <button class="big ghostbtn${window.kbUpdateWaiting ? "" : " hidden"}" id="paNew">Neue Version laden</button>
+    <p class="pver">Version ${APP_VERSION}, geöffnet um ${STARTED}</p>
     <button class="big" id="paClose">Fertig</button></div>`);
   const msg = t => { $("#paMsg").textContent = t; };
   const after = () => { refreshGlossy(); applyProgression(); };
@@ -1791,6 +1837,7 @@ function showParents() {
     if (!sure) { sure = true; $("#paReset").textContent = "Wirklich alles löschen? Nochmal tippen"; return; }
     Backup.reset(); after(); sure = false; $("#paReset").textContent = "Alles zurücksetzen"; msg("Der Spielstand ist gelöscht.");
   };
+  $("#paNew").onclick = () => location.reload();
   $("#paClose").onclick = () => { Snd.click(); hideOverlay(); };
 }
 $("#parentBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); parentGate(); });
@@ -1802,5 +1849,6 @@ if ($("#achBtn")) $("#achBtn").addEventListener("click", () => { Snd.resume(); S
 if ($("#glossyBtn")) $("#glossyBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); showGlossy(); });
 refreshGlossy();   // beim Start einmal aus den gespeicherten Erfolgen berechnen
 if (resumed) { game = resumed; openTable(); }   // unterbrochene Partie geht direkt weiter
+else if (!document.querySelector(".fsvideo")) reopenView();
 // Beim allerersten Start das Tutorial anbieten (sobald das Menue sichtbar ist).
 if (!TUT.seen()) setTimeout(() => { if ($("#menu") && !$("#menu").classList.contains("hidden") && (!ov || ov.classList.contains("hidden"))) TUT.offer(); }, 2200);
