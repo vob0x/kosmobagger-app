@@ -1033,7 +1033,7 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
 
 /* SPIEL im Querformat, auf Handy und Tablet gleich (--k vergroessert Tablets): links der Gegner (rot), rechts ich (blau) mit Bauplatz und Hand */
 @media (orientation:landscape){
-  :root{--zone:28vw;--sloth:min(calc(100dvh - 92px*var(--k)),34vw);--cardh:min(calc(100dvh - 190px*var(--k)),19vw)}
+  :root{--zone:28vw;--sloth:min(calc(100dvh - 92px*var(--k)),34vw);--top:calc(72px*var(--k));--cardh:max(92px,min(calc(100dvh - var(--top) - 168px),17.5vw));--ab:min(118px,calc((100dvh - var(--top) - var(--cardh))/2 - 22px))}
   #table{display:grid;grid-template-columns:var(--zone) var(--zone) minmax(0,1fr);grid-template-rows:calc(72px*var(--k)) minmax(0,1fr);gap:0;padding-bottom:0;position:relative}
   #oppArea{grid-area:1/1/3/2;background:linear-gradient(180deg,rgba(150,40,34,.62),rgba(96,22,26,.34));border:0;border-right:4px solid #e2564a} #oppArea .opphand,#sideInfo,.deckpile{display:none}
   /* Zeile 1: Name und Kristalle, Zeile 2: Kanister und Batterien */
@@ -1049,8 +1049,16 @@ body.playing #muteBtn{top:calc(68px + env(safe-area-inset-top))}
   #centerMsg{top:auto;left:var(--zone);bottom:calc(4px*var(--k));transform:translateX(-50%);z-index:6;font-size:calc(20px*var(--k));white-space:nowrap;padding:4px 16px;border-radius:999px;background:rgba(8,12,30,.82)}
   #centerMsg:empty{display:none} #centerMsg.pop{animation:none}
   #meArea{grid-area:1/2/3/4;display:flex;flex-direction:column;justify-content:space-between;border:0;background:linear-gradient(180deg,rgba(36,84,190,.55),rgba(20,44,110,.3))}
-  #meArea .mehand{margin-left:var(--zone)}
-  #actionbar{left:auto;right:0;width:calc(100vw - 2*var(--zone));transform:none;bottom:calc(var(--cardh) + 20px);flex-wrap:nowrap;max-width:none}
+  /* Handkarten auf derselben Mittelachse wie die gespielten Karten, die Knoepfe direkt darunter */
+  #meArea{position:relative}
+  #meArea .mehand{position:absolute;top:var(--top);bottom:6px;left:var(--zone);right:env(safe-area-inset-right);align-items:center;padding:0;min-height:0}
+  #actionbar{left:auto;right:env(safe-area-inset-right);width:calc(100vw - 2*var(--zone));transform:none;bottom:auto;top:calc(var(--top) + (100dvh - var(--top) + var(--cardh))/2 + 16px);flex-wrap:nowrap;max-width:none}
+  #actionbar .pbtn{width:var(--ab);min-height:var(--ab);height:var(--ab);border-radius:calc(var(--ab)*.22);padding:4px}
+  #actionbar .pbtn .psvg,#actionbar .pbtn .pbig{width:calc(var(--ab)*.68);height:calc(var(--ab)*.68)}
+  /* Turbo: Batterie als Abzeichen oben, Ergebniszahl unten im Knopf */
+  #actionbar .pbtn{position:relative} #actionbar .pturbo .picon{margin-bottom:calc(var(--ab)*.2)}
+  #actionbar .pturbo .pcost{position:absolute;top:-6px;right:-6px;margin:0;padding:3px;border-radius:999px;background:#131a30}
+  #actionbar .pturbo .presult{position:absolute;left:0;right:0;bottom:3px;margin:0;justify-content:center;font-size:calc(var(--ab)*.24);line-height:1}
   #actionbar .acthint{display:none}
   /* Kampf laeuft hier seitwaerts statt auf und ab */
   #meSlot .card.fight{animation-name:fightL} #oppSlot .card.fight{animation-name:fightR}
@@ -3777,7 +3785,7 @@ const TUT = {
 };
 // ================= ELTERNBEREICH =================
 // Nur fuer Erwachsene: Datenschutz, Spielstand sichern, Vorlesen, Regeln. Keine Links nach aussen.
-const APP_VERSION = "86";
+const APP_VERSION = "87";
 const STARTED = new Date().toLocaleTimeString("de-CH", { hour: "2-digit", minute: "2-digit" });   // zeigt, ob die App im Hintergrund weiterlief
 const Backup = {
   KEYS: ["kb_ach", "kb_wins_m1", "kb_wins_m2", "kb_auto", "kb_tut_seen", "kb_world_seen"],
