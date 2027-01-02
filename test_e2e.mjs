@@ -119,7 +119,7 @@ const T = {
     await p.click("#menuBtn"); await Promise.all([p.waitForNavigation(), p.click("#mbLeave")]); ok(await p.evaluate(() => !window.__same), "neue Version im Menue geladen");
     ok(await p.evaluate(() => caches.has("zeiterfassung-v3")), "Speicher anderer Apps bleibt unberuehrt");
     await p.context().setOffline(true); await p.reload(); await p.waitForTimeout(600); await p.click("#startBtn"); ok(await p.isVisible("#inFuel"), "ohne Internet spielbar");
-    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v80"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
+    console.log("       Zwischenspeicher:", await p.evaluate(async () => { const c = await caches.open("kosmobagger-app-v81"); let n = 0; for (const k of await c.keys()) n += (await (await c.match(k)).blob()).size; return Math.round(n / 1e6) + " MB"; }));
   },
   async "Uebungsrunde: das Kind spielt selbst"() {
     for (const k of ["tinBat", "tinFuel"]) {
@@ -150,6 +150,27 @@ const T = {
     for (let i = 0; i < 2; i++) { await p.click("#againBtn"); await p.waitForSelector("#againBtn", { state: "detached" }).catch(() => {}); await playOut(p, false); await p.waitForTimeout(150); }
     await p.shot("geschenk"); ok(!!(await p.$(".giftbox.open")), "3. Partie schenkt eine Glanzkarte");
     ok(await p.evaluate(() => JSON.parse(localStorage.kb_ach).gifts.length) === 1, "Geschenk gespeichert");
+  },
+  async "Partie geht nach Beenden im Hintergrund weiter"() {
+    // Handy beendet die App: gleicher Speicher, aber neue Sitzung (sessionStorage leer)
+    const kill = async p => { const c = p.context(); await p.close(); const q = await c.newPage(); q.on("pageerror", e => errs.push(String(e))); await q.addInitScript(() => sessionStorage.setItem("t", "1")); await q.goto(URL0); await q.waitForTimeout(400); q.shot = n => SHOTS ? q.screenshot({ path: path.join(SHOTS, n + ".png") }) : 0; return q; };
+    const state = p => p.evaluate(() => { const s = JSON.parse(localStorage.kb_game); return JSON.stringify(s.g); });
+    let p = await open({ fast: true }); await p.click("#startBtn");
+    for (let i = 0; i < 2; i++) { await income(p); await p.waitForSelector(".psave"); await p.click(".psave"); await p.waitForSelector("#inFuel", { state: "visible", timeout: 20000 }); }
+    const a = await state(p), cards = await p.$$eval("#meArea .handcard .card", e => e.map(x => x.style.backgroundImage).join());
+    p = await kill(p); await p.shot("fortgesetzt");
+    ok(!(await p.$(".fsskip")) && !(await p.isVisible("#startBtn")) && await p.isVisible("#inFuel"), "ohne Startfilm direkt zurueck am Tisch");
+    ok(await state(p) === a && JSON.parse(a).round === 3 && await p.$$eval("#meArea .handcard .card", e => e.map(x => x.style.backgroundImage).join()) === cards, "Runde, Punkte und Karten wie vorher");
+    await income(p); await p.waitForSelector(".psave"); p = await kill(p);
+    ok(await p.isVisible(".psave") && !(await p.isVisible("#inFuel")), "schon genommenes Einkommen gibt es nicht doppelt");
+    await p.click(".psave"); await p.waitForTimeout(900); p = await kill(p); ok(await playOut(p, true), "auch nach Abbruch beim Aufdecken spielbar bis zum Ende");
+    const games = await p.evaluate(() => JSON.parse(localStorage.kb_ach).games); p = await kill(p);
+    ok(await p.isVisible("#startBtn") && !(await p.$(".fsskip")) && games === 1 && await p.evaluate(() => JSON.parse(localStorage.kb_ach).games) === 1, "fertige Partie zaehlt einmal, danach Menue");
+    await p.click("#startBtn"); await income(p); await p.click("#menuBtn"); await p.click("#mbLeave"); p = await kill(p); ok(await p.isVisible("#startBtn"), "verlassene Partie bleibt weg");
+    await p.evaluate(s => { const g = JSON.parse(s); g.players[0].crystals = 99; localStorage.kb_game = JSON.stringify({ v: 1, t: Date.now(), ui: { mode: "ai", modules: g.opts.modules, ai: "auto" }, g }); }, a); p = await kill(p);
+    ok(await p.isVisible("#startBtn") && await p.evaluate(() => !localStorage.kb_game), "kaputter Spielstand wird verworfen");
+    let h = await open({ fast: true }); await h.click('[data-val="hot"]'); await h.click("#startBtn"); await h.click("#goBtn"); await income(h); await h.waitForSelector(".psave"); h = await kill(h);
+    ok(await h.isVisible("#goBtn") && await h.$$eval("#meArea .mehand .card:not(.back)", e => e.length) === 0, "zu zweit: zuerst weitergeben, keine Karte offen");
   },
   async "Ganze Partien ohne Fehler"() {
     const a = await open({ fast: true, w: 820, h: 1180, store: { kb_wins_m2: "9", kb_cfg: '{"target":3}' } });

@@ -686,17 +686,43 @@ if (filmEl && filmEl.setAttribute && document.addEventListener) {
   }, true);
 }
 
+// ---------- Laufende Partie merken ----------
+// Handys beenden Apps im Hintergrund. Nach jedem Schritt wird die Partie gesichert und beim Oeffnen fortgesetzt.
+const SAVE_KEY = "kb_game", SAVE_HOURS = 24;
+const namesFor = hot => hot ? ["Spieler 1", "Spieler 2"] : ["Du", "Computer"];
+function clearSave() { try { localStorage.removeItem(SAVE_KEY); } catch (e) {} }
+function saveGame() {
+  if (!game || TUT.active) return;
+  Store.set(SAVE_KEY, JSON.stringify({ v: 1, t: Date.now(), ui: { mode: cfg.mode, modules: cfg.modules, ai: cfg.ai }, g: game.save() }));
+}
+const resumed = (() => {
+  const raw = Store.get(SAVE_KEY); if (!raw) return null;
+  try {
+    const s = JSON.parse(raw), age = Date.now() - s.t;
+    if (s.v !== 1 || !(age >= 0 && age < SAVE_HOURS * 3600e3)) throw new Error("zu alt");
+    const hot = s.ui.mode === "hot";
+    if (s.g.opts.ai[0] !== false || s.g.opts.ai[1] !== !hot || s.g.opts.modules !== s.ui.modules || cfg.mode !== s.ui.mode || !Prog.unlocked(s.ui.modules)) throw new Error("passt nicht");
+    return Game.load(s.g, namesFor(hot));
+  } catch (e) { clearSave(); return null; }
+})();
+
 // Erster Start pro Sitzung: Intro einmal als Vollbild zeigen, danach uebernimmt der Menue-Hintergrund.
 (() => {
   try {
     if (typeof requestAnimationFrame !== "function") return;                 // headless: kein Splash
     if (typeof sessionStorage !== "undefined" && sessionStorage.getItem("kosmoIntroSeen")) { playIntro(); return; }
-    playFullscreenVideo("assets/intro.mp4", () => { try { sessionStorage.setItem("kosmoIntroSeen", "1"); } catch (e) {} playIntro(); });
+    // Wer kurz weg war, soll den Startfilm nicht noch einmal sehen, auch wenn das Handy die App beendet hat.
+    const ago = Date.now() - (+Store.get("kb_intro") || 0), fresh = ago >= 0 && ago < 12 * 3600e3;
+    try { sessionStorage.setItem("kosmoIntroSeen", "1"); } catch (e) {}
+    if (resumed || fresh) { playIntro(); return; }
+    Store.set("kb_intro", String(Date.now()));
+    playFullscreenVideo("assets/intro.mp4", () => playIntro());
   } catch (e) {}
 })();
 
 function playIntro() { if (!introVid || !introVid.play) return; const p = introVid.play(); if (p && p.catch) p.catch(() => {}); }
 function backToMenu() {
+  clearSave();
   game = null; acting = false; handHidden = false; TUT.active = false;   // laufende Ablaeufe enden beim naechsten wait()
   Voice.stop(); clearActions();
   $("#table").classList.add("hidden"); $("#menu").classList.remove("hidden");
@@ -752,10 +778,14 @@ function launchGame(hot, modules, worldPowers, worlds) {
     modules, target: cfg.target,
     deckDoubled: true, boosters: modules >= 2 ? 4 : 2, tows: 2,
     worldPowers, worlds,
-    names: hot ? ["Spieler 1", "Spieler 2"] : ["Du", "Computer"],
+    names: namesFor(hot),
     ai: hot ? [false, false] : [false, true],
     aiLevel: aiLevelNow(),
   });
+  openTable();
+}
+// Tisch zeigen und die Partie in "game" (neu oder gesichert) laufen lassen
+function openTable() {
   $("#menu").classList.add("hidden"); hideOverlay();
   $("#table").classList.remove("hidden");
   if (document.body && document.body.classList) document.body.classList.add("playing");
@@ -1160,6 +1190,7 @@ let acting = false;
 
 async function advance() {
   if (!game) return;
+  saveGame();
   hideOverlay(); clearActions(); selUid = null;
   if (game.phase === "gameover") return winScreen();
 
@@ -1222,7 +1253,7 @@ function promptIncome(human) {
   if (game.round <= 2) Voice.say(m2 ? "Nimm eins: Treibstoff zum Bauen, oder eine Batterie für mehr Kraft." : "Nimm Treibstoff zum Bauen.");
   const pick = async k => {
     Voice.stop();
-    game.setIncome(human.idx, k); hideOverlay();
+    game.setIncome(human.idx, k); saveGame(); hideOverlay();
     renderBoard();            // die Ressource ist schon da -> Anzeige zeigt sie
     const sel = k === "bat" ? "#meArea .batt" : "#meArea .tank";
     // das ankommende Symbol laesst die neu gefuellte Zelle deutlich aufpoppen
@@ -1345,6 +1376,7 @@ async function revealAndResolve() {
   }
 
   const ev = game.resolve();     // mutiert Zustand; danach lesen wir die Events
+  saveGame();
   // Kampf-Animation
   const clash = ev.find(e => e.t === "clash");
   const score = ev.find(e => e.t === "score");
@@ -1476,7 +1508,7 @@ function winScreen() {
   ["#meSlot", "#oppSlot"].forEach(s => { const el = $(s); if (el) { el.innerHTML = ""; el.classList.add("empty"); } });
   ["#meArea .handrow", "#oppArea .handrow", ".opphand"].forEach(s => { const el = document.querySelector(s); if (el) el.innerHTML = ""; });
   document.querySelectorAll(".bigcrystal, .floattext, .worldfx").forEach(e => e.remove());
-  resultShown = true;
+  resultShown = true; clearSave();   // ab hier verbucht -> darf beim naechsten Oeffnen nicht noch einmal zaehlen
   const w = game.players[game.winner], rounds = game.round;
   const humanWon = !w.isAI, vsAI = game.players.some(p => p.isAI) && cfg.mode === "ai";
   // Nur Siege gegen den Computer zaehlen fuer die Freischaltung.
@@ -1692,7 +1724,7 @@ const TUT = {
 };
 // ================= ELTERNBEREICH =================
 // Nur fuer Erwachsene: Datenschutz, Spielstand sichern, Vorlesen, Regeln. Keine Links nach aussen.
-const APP_VERSION = "80";
+const APP_VERSION = "81";
 const Backup = {
   KEYS: ["kb_ach", "kb_wins_m1", "kb_wins_m2", "kb_auto", "kb_tut_seen", "kb_world_seen"],
   make() {
@@ -1769,5 +1801,6 @@ if ($("#videoBtn")) $("#videoBtn").addEventListener("click", () => { Snd.resume(
 if ($("#achBtn")) $("#achBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); showAchievements(); });
 if ($("#glossyBtn")) $("#glossyBtn").addEventListener("click", () => { Snd.resume(); Snd.click(); showGlossy(); });
 refreshGlossy();   // beim Start einmal aus den gespeicherten Erfolgen berechnen
+if (resumed) { game = resumed; openTable(); }   // unterbrochene Partie geht direkt weiter
 // Beim allerersten Start das Tutorial anbieten (sobald das Menue sichtbar ist).
 if (!TUT.seen()) setTimeout(() => { if ($("#menu") && !$("#menu").classList.contains("hidden") && (!ov || ov.classList.contains("hidden"))) TUT.offer(); }, 2200);
